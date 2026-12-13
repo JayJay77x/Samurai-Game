@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ArrowDownRight,
+  ArrowDown,
+  ArrowLeft,
   ArrowRight,
+  ArrowUp,
   ArrowUpRight,
   ChevronRight,
   CircleHelp,
@@ -96,7 +98,7 @@ function Header({ gameClock, onHelp, onRestart, started }) {
   );
 }
 
-function QuestCard({ stage }) {
+function QuestCard({ stage, strikeCount }) {
   const quest = QUESTS[stage];
   return (
     <aside className="quest-card" aria-live="polite">
@@ -105,7 +107,7 @@ function QuestCard({ stage }) {
       <div className="quest-place"><Compass size={12} strokeWidth={1.6} /> {quest.place}</div>
       <h2>{quest.title}</h2>
       <p>{quest.detail}</p>
-      {stage === 1 && <div className="quest-progress"><span style={{ width: '0%' }} /></div>}
+      {stage === 1 && <div className="quest-progress"><span style={{ width: `${(strikeCount / 3) * 100}%` }} /></div>}
     </aside>
   );
 }
@@ -216,7 +218,7 @@ function App() {
   }, [advanceTo, say]);
 
   const doStrike = useCallback(() => {
-    if (!trainingRef.current) return;
+    if (!trainingRef.current || dialogueRef.current) return;
     worldRef.current?.startSwordSwing();
     const next = strikeRef.current + 1;
     strikeRef.current = next;
@@ -441,7 +443,7 @@ function App() {
         const id = worldRef.current?.interact();
         handlersRef.current.handleInteract?.(id);
       }
-      if (event.code === 'Space' && trainingRef.current && !event.repeat) {
+      if (event.code === 'Space' && trainingRef.current && !dialogueRef.current && !event.repeat) {
         event.preventDefault();
         handlersRef.current.doStrike?.();
       }
@@ -483,6 +485,11 @@ function App() {
   }, [showToast]);
 
   const activeQuest = QUESTS[questStage];
+  const setVirtualKey = (key, value, event) => {
+    event.preventDefault();
+    keysRef.current[key] = value;
+    if (value) event.currentTarget.setPointerCapture?.(event.pointerId);
+  };
 
   return (
     <main className="game-shell">
@@ -497,7 +504,7 @@ function App() {
 
       {started && !paused && (
         <>
-          <QuestCard stage={questStage} />
+          <QuestCard stage={questStage} strikeCount={strikeCount} />
           <div className="character-status"><span className="status-dot" /><span>HARUTO</span><b>AGE 10</b></div>
           <div className="location-tag"><Leaf size={13} strokeWidth={1.5} /><span>{questStage < 5 ? 'HOSHINA ESTATE' : 'RIVER ROAD'}</span></div>
           <div className="controls-hint"><span className="hint-key">W</span><span className="hint-key">A</span><span className="hint-key">S</span><span className="hint-key">D</span><span>MOVE</span><i /> <span className="hint-key hint-wide">SHIFT</span><span>RUN</span><i /> <span className="hint-key">E</span><span>INTERACT</span></div>
@@ -514,6 +521,17 @@ function App() {
               <h3>Watch the feet. Then the blade.</h3>
               <div className="strike-track"><span style={{ width: `${(strikeCount / 3) * 100}%` }} /></div>
               <button className="strike-button" onClick={doStrike}><span className="space-key">SPACE</span> Practice a cut <ArrowRight size={14} /></button>
+            </div>
+          )}
+          {!dialogue && !paused && !controlsOpen && !training && (
+            <div className="touch-controls" aria-label="Touch movement controls">
+              <div className="touch-dpad">
+                <button className="pad-up" aria-label="Walk forward" onPointerDown={(event) => setVirtualKey('forward', true, event)} onPointerUp={(event) => setVirtualKey('forward', false, event)} onPointerCancel={(event) => setVirtualKey('forward', false, event)}><ArrowUp size={17} /></button>
+                <button className="pad-left" aria-label="Walk left" onPointerDown={(event) => setVirtualKey('left', true, event)} onPointerUp={(event) => setVirtualKey('left', false, event)} onPointerCancel={(event) => setVirtualKey('left', false, event)}><ArrowLeft size={17} /></button>
+                <button className="pad-right" aria-label="Walk right" onPointerDown={(event) => setVirtualKey('right', true, event)} onPointerUp={(event) => setVirtualKey('right', false, event)} onPointerCancel={(event) => setVirtualKey('right', false, event)}><ArrowRight size={17} /></button>
+                <button className="pad-down" aria-label="Walk backward" onPointerDown={(event) => setVirtualKey('backward', true, event)} onPointerUp={(event) => setVirtualKey('backward', false, event)} onPointerCancel={(event) => setVirtualKey('backward', false, event)}><ArrowDown size={17} /></button>
+              </div>
+              <button className="touch-run" aria-label="Run" onPointerDown={(event) => setVirtualKey('run', true, event)} onPointerUp={(event) => setVirtualKey('run', false, event)} onPointerCancel={(event) => setVirtualKey('run', false, event)}>RUN</button>
             </div>
           )}
           <div className="camera-caption"><span className="mouse-icon small-mouse"><span /></span> DRAG TO LOOK</div>
@@ -543,12 +561,14 @@ function App() {
         </div>
       )}
 
-      <footer className={`world-footer ${started ? 'footer-playing' : ''}`}>
-        <span className="footer-mark"><Crest size={23} /></span>
-        <span>HOSHINA VALLEY</span><i />
-        <span>{started ? activeQuest.place : 'A FICTIONAL REGION, SENGOKU-INSPIRED JAPAN'}</span>
-        {started && <span className="footer-right">A STORY THAT REMEMBERS <span>·</span> 01</span>}
-      </footer>
+      {started && (
+        <footer className="world-footer footer-playing">
+          <span className="footer-mark"><Crest size={23} /></span>
+          <span>HOSHINA VALLEY</span><i />
+          <span>{activeQuest.place}</span>
+          <span className="footer-right">A STORY THAT REMEMBERS <span>·</span> 01</span>
+        </footer>
+      )}
 
       {started && !dialogue && !paused && !controlsOpen && !training && nearby && (
         <div className="accessibility-action" aria-hidden="true"><MessageCircle size={14} /></div>

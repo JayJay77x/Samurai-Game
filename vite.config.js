@@ -5,4 +5,15 @@ export default defineConfig({
   plugins: [react()],
   server: { host: '0.0.0.0', allowedHosts: true },
   preview: { host: '0.0.0.0', allowedHosts: true },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'three-vendor': ['three'],
+          'react-vendor': ['react', 'react-dom'],
+          'icon-vendor': ['lucide-react'],
+        },
+      },
+    },
+  },
 });

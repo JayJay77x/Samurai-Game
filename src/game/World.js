@@ -877,12 +877,26 @@ function addFireflyLight(scene, x, y, z, color, intensity, distance) {
 
 export function createWorld(host, callbacks = {}) {
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#b8c6b4');
+  const fallbackColor = new THREE.Color('#b8c6b4');
+  scene.background = fallbackColor;
   scene.fog = new THREE.FogExp2('#b8c6b4', 0.0062);
-  const panorama = new THREE.TextureLoader().load('/assets/hoshina-valley.jpg');
-  panorama.colorSpace = THREE.SRGBColorSpace;
-  panorama.mapping = THREE.EquirectangularReflectionMapping;
-  scene.background = panorama;
+  const fallbackSky = addSky(scene);
+  const panorama = new THREE.TextureLoader().load(
+    '/assets/hoshina-valley.jpg',
+    (texture) => {
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.mapping = THREE.EquirectangularReflectionMapping;
+      scene.background = texture;
+      scene.environment = texture;
+      scene.environmentIntensity = 0.28;
+      fallbackSky.visible = false;
+    },
+    undefined,
+    () => {
+      scene.background = fallbackColor;
+      fallbackSky.visible = true;
+    },
+  );
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.8));
@@ -1259,6 +1273,9 @@ export function createWorld(host, callbacks = {}) {
       pointer.removeEventListener('pointerup', onPointerUp);
       pointer.removeEventListener('pointercancel', onPointerUp);
       pointer.removeEventListener('contextmenu', onContextMenu);
+      if (scene.background?.isTexture) scene.background.dispose();
+      if (scene.environment?.isTexture && scene.environment !== scene.background) scene.environment.dispose();
+      panorama.dispose();
       scene.traverse((object) => {
         if (object.geometry) object.geometry.dispose();
         if (object.material) {
