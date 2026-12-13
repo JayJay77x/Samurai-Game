@@ -1,0 +1,564 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  ArrowDownRight,
+  ArrowRight,
+  ArrowUpRight,
+  ChevronRight,
+  CircleHelp,
+  Clock3,
+  Compass,
+  Footprints,
+  Leaf,
+  MessageCircle,
+  RotateCcw,
+  Sparkles,
+  Swords,
+  X,
+} from 'lucide-react';
+import { createWorld } from './game/World.js';
+
+const QUESTS = [
+  { title: 'Find Renji in the dojo', detail: 'The wooden swords are already moving.', place: 'THE DOJO' },
+  { title: 'Practice three clean cuts', detail: 'Watch Renji’s feet. Not the wooden blade.', place: 'THE DOJO' },
+  { title: 'Find Hana by the garden pond', detail: 'She has a way of finding the things others miss.', place: 'THE GARDEN' },
+  { title: 'Tell Chiyo what Hana noticed', detail: 'Your mother sees more than she lets on.', place: 'THE RESIDENCE' },
+  { title: 'Meet Renji at the estate gate', detail: 'He’s trying not to look excited.', place: 'THE ESTATE GATE' },
+  { title: 'Reach the old bridge', detail: 'The village road begins beyond the gate.', place: 'THE RIVER ROAD' },
+  { title: 'The morning is yours', detail: 'Explore the estate, village, and riverbank.', place: 'HOSHINA VALLEY' },
+];
+
+const TARGETS = ['renji', 'renji', 'hana', 'chiyo', 'renji', 'bridge', null];
+
+function Crest({ size = 42 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" aria-hidden="true">
+      <circle cx="24" cy="24" r="21.5" stroke="currentColor" strokeWidth="1.1" opacity=".68" />
+      <circle cx="24" cy="24" r="17.3" stroke="currentColor" strokeWidth=".55" opacity=".28" />
+      <path d="M24 10.7v26.6M13.6 16.1l20.8 15.8M34.4 16.1 13.6 31.9" stroke="currentColor" strokeWidth=".9" opacity=".78" />
+      <path d="M24 15.2c-3.8 0-6.2 2.5-6.2 5.5 0 2.7 2.1 4.2 6.2 4.2s6.2-1.5 6.2-4.2c0-3-2.4-5.5-6.2-5.5Z" fill="currentColor" opacity=".86" />
+      <path d="M24 26.3c-4.6 0-7.1 2.1-7.1 4.6 0 2.2 3 3.7 7.1 3.7s7.1-1.5 7.1-3.7c0-2.5-2.5-4.6-7.1-4.6Z" fill="currentColor" opacity=".38" />
+      <circle cx="24" cy="23.8" r="2.1" fill="#1d2722" />
+    </svg>
+  );
+}
+
+function Intro({ onStart }) {
+  return (
+    <section className="intro-screen" aria-label="Game introduction">
+      <div className="intro-copy">
+        <div className="intro-overline"><span /> A CINEMATIC ADVENTURE <span className="overline-dot">·</span> CHAPTER I</div>
+        <div className="intro-title-lockup">
+          <div className="intro-japanese" aria-hidden="true">嵐の前</div>
+          <h1>Before the<br /><em>Storm</em></h1>
+        </div>
+        <div className="intro-rule"><span /></div>
+        <p className="intro-deck">Hoshina Valley, Sengoku Japan.</p>
+        <p className="intro-body">Haruto is ten. The morning is quiet, the courtyard is warm, and the world is still small enough to feel safe.</p>
+        <button className="begin-button" onClick={onStart}>
+          <span className="begin-icon"><ArrowRight size={17} strokeWidth={1.6} /></span>
+          <span>Begin the morning</span>
+          <span className="begin-meta">NEW STORY</span>
+        </button>
+        <div className="intro-note"><span className="note-line" /> A FAMILY STORY, BEFORE THE YEARS CHANGE</div>
+      </div>
+      <div className="intro-bottom-note">
+        <span>01</span><i /> <span>HOSHINA ESTATE</span><i /> <span>EARLY SPRING · 1562</span>
+      </div>
+      <div className="intro-controls">
+        <span className="mouse-icon"><span /></span>
+        <span>DRAG TO LOOK</span>
+        <span className="control-separator" />
+        <span className="key-cap">W</span><span className="key-cap">A</span><span className="key-cap">S</span><span className="key-cap">D</span>
+        <span>TO WALK</span>
+      </div>
+    </section>
+  );
+}
+
+function Header({ gameClock, onHelp, onRestart, started }) {
+  return (
+    <header className={`topbar ${started ? 'topbar-playing' : ''}`}>
+      <div className="brand">
+        <div className="brand-mark"><Crest size={36} /></div>
+        <div className="brand-wordmark"><span>SAMURAI</span><small>A STORY OF BONDS</small></div>
+      </div>
+      <div className="chapter-label"><span className="chapter-dash" /> CHAPTER I <b>·</b> BEFORE THE STORM</div>
+      <div className="topbar-right">
+        <div className="world-time"><Clock3 size={13} strokeWidth={1.5} /><span>{gameClock}</span><i /> <span className="time-season">EARLY SPRING</span></div>
+        {started && (
+          <>
+            <button className="icon-button" aria-label="Show controls" title="Controls" onClick={onHelp}><CircleHelp size={16} strokeWidth={1.6} /></button>
+            <button className="icon-button" aria-label="Restart story" title="Restart story" onClick={onRestart}><RotateCcw size={15} strokeWidth={1.6} /></button>
+          </>
+        )}
+      </div>
+    </header>
+  );
+}
+
+function QuestCard({ stage }) {
+  const quest = QUESTS[stage];
+  return (
+    <aside className="quest-card" aria-live="polite">
+      <div className="quest-card-top"><span className="quest-kicker">CURRENT THREAD</span><span className="quest-step">{stage === 6 ? '✓' : `0${Math.min(stage + 1, 6)}`} <i>/ 06</i></span></div>
+      <div className="quest-divider"><span /></div>
+      <div className="quest-place"><Compass size={12} strokeWidth={1.6} /> {quest.place}</div>
+      <h2>{quest.title}</h2>
+      <p>{quest.detail}</p>
+      {stage === 1 && <div className="quest-progress"><span style={{ width: '0%' }} /></div>}
+    </aside>
+  );
+}
+
+function DialoguePanel({ dialogue, onClose }) {
+  if (!dialogue) return null;
+  return (
+    <div className="dialogue-dock" role="dialog" aria-modal="true" aria-label={`Conversation with ${dialogue.speaker}`}>
+      <div className="dialogue-accent" />
+      <div className="dialogue-head">
+        <div className="speaker-seal"><Crest size={27} /></div>
+        <div className="speaker-meta"><span>{dialogue.role}</span><strong>{dialogue.speaker}</strong></div>
+        <button className="dialogue-close" onClick={onClose} aria-label="Close conversation"><X size={17} /></button>
+      </div>
+      <p className="dialogue-text">{dialogue.text}</p>
+      <div className="dialogue-choices">
+        {dialogue.choices?.map((choice, index) => (
+          <button className="dialogue-choice" key={`${choice.label}-${index}`} onClick={choice.onSelect}>
+            <span>{choice.label}</span>
+            <ArrowUpRight size={15} strokeWidth={1.5} />
+          </button>
+        ))}
+        {(!dialogue.choices || dialogue.choices.length === 0) && (
+          <button className="dialogue-choice dialogue-continue" onClick={onClose}>
+            <span>Continue</span><ChevronRight size={15} />
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function ControlsPanel({ onClose }) {
+  return (
+    <div className="controls-panel" role="dialog" aria-modal="true" aria-label="Game controls">
+      <button className="controls-close" onClick={onClose} aria-label="Close controls"><X size={16} /></button>
+      <span className="panel-kicker">FIELD NOTES</span>
+      <h3>Move at your own pace.</h3>
+      <div className="control-row"><div className="key-cluster"><span>W</span><span>A</span><span>S</span><span>D</span></div><div><strong>Walk</strong><small>Move around the estate and valley</small></div></div>
+      <div className="control-row"><div className="key-cap large">SHIFT</div><div><strong>Run</strong><small>Hold while moving</small></div></div>
+      <div className="control-row"><div className="key-cap large">E</div><div><strong>Interact</strong><small>Speak with family or examine a place</small></div></div>
+      <div className="control-row"><div className="key-cap large">SPACE</div><div><strong>Practice</strong><small>Only during Renji’s lesson</small></div></div>
+      <div className="control-row"><div className="mouse-icon panel-mouse"><span /></div><div><strong>Look around</strong><small>Drag the world to rotate the camera</small></div></div>
+    </div>
+  );
+}
+
+function App() {
+  const hostRef = useRef(null);
+  const worldRef = useRef(null);
+  const keysRef = useRef({ forward: false, backward: false, left: false, right: false, run: false });
+  const startedRef = useRef(false);
+  const dialogueRef = useRef(null);
+  const trainingRef = useRef(false);
+  const pausedRef = useRef(false);
+  const controlsOpenRef = useRef(false);
+  const stageRef = useRef(0);
+  const strikeRef = useRef(0);
+  const handlersRef = useRef({});
+  const startedAtRef = useRef(0);
+
+  const [started, setStarted] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [dialogue, setDialogue] = useState(null);
+  const [nearby, setNearby] = useState(null);
+  const [questStage, setQuestStage] = useState(0);
+  const [training, setTraining] = useState(false);
+  const [strikeCount, setStrikeCount] = useState(0);
+  const [controlsOpen, setControlsOpen] = useState(false);
+  const [toast, setToast] = useState(null);
+  const [gameClock, setGameClock] = useState('06:40');
+  const [toastKey, setToastKey] = useState(0);
+
+  useEffect(() => { startedRef.current = started; }, [started]);
+  useEffect(() => { dialogueRef.current = dialogue; }, [dialogue]);
+  useEffect(() => { trainingRef.current = training; }, [training]);
+  useEffect(() => { pausedRef.current = paused; }, [paused]);
+  useEffect(() => { controlsOpenRef.current = controlsOpen; }, [controlsOpen]);
+  useEffect(() => { stageRef.current = questStage; }, [questStage]);
+  useEffect(() => { strikeRef.current = strikeCount; }, [strikeCount]);
+
+  const showToast = useCallback((message, tone = 'normal') => {
+    setToast({ message, tone });
+    setToastKey((key) => key + 1);
+  }, []);
+
+  const say = useCallback((speaker, role, text, choices = []) => {
+    setDialogue({ speaker, role, text, choices });
+  }, []);
+
+  const closeDialogue = useCallback(() => setDialogue(null), []);
+
+  const advanceTo = useCallback((stage) => {
+    setQuestStage(stage);
+    if (stage === 4) worldRef.current?.setRenjiAtGate(true);
+    if (stage === 5) worldRef.current?.setRenjiAtBridge(true);
+    if (stage === 6) showToast('The morning opens into a whole valley.', 'complete');
+  }, [showToast]);
+
+  const startTraining = useCallback(() => {
+    setStrikeCount(0);
+    setTraining(true);
+    worldRef.current?.setBokken(true);
+    advanceTo(1);
+    say('Renji', 'YOUR BROTHER', 'Three clean cuts. Not fast — clean. Watch where my weight goes before the blade moves.', [
+      { label: 'I’m ready.', onSelect: () => setDialogue(null) },
+    ]);
+  }, [advanceTo, say]);
+
+  const doStrike = useCallback(() => {
+    if (!trainingRef.current) return;
+    worldRef.current?.startSwordSwing();
+    const next = strikeRef.current + 1;
+    strikeRef.current = next;
+    setStrikeCount(next);
+    if (next >= 3) {
+      trainingRef.current = false;
+      setTraining(false);
+      worldRef.current?.setBokken(false);
+      advanceTo(2);
+      showToast('A little better. A little more yours.', 'complete');
+      say('Renji', 'YOUR BROTHER', 'Better. You watched my feet that time. Don’t tell Father I said that — he’ll expect me to start charging for lessons.', [
+        { label: 'You’d spend it all on dumplings.', onSelect: () => setDialogue(null) },
+      ]);
+    } else {
+      showToast(next === 1 ? 'A clean first cut.' : 'Two of three. Find the rhythm.', 'normal');
+    }
+  }, [advanceTo, say, showToast]);
+
+  const handleInteract = useCallback((id) => {
+    if (!id) return;
+    const stage = stageRef.current;
+    if (id === 'renji') {
+      if (stage === 0) {
+        say('Renji', 'YOUR BROTHER · FOURTEEN', 'You’re up. I was about to teach the sparrows the second form instead.', [
+          { label: 'You were waiting for me.', onSelect: () => say('Renji', 'YOUR BROTHER · FOURTEEN', 'Only because you’re the one person I know who can make a whole morning out of tying a sash.', [
+            { label: 'Show me the second form.', onSelect: startTraining },
+          ]) },
+          { label: 'I heard you from my room.', onSelect: () => say('Renji', 'YOUR BROTHER · FOURTEEN', 'Good. Then you already know the rhythm. Now let’s see if your feet do.', [
+            { label: 'Show me the second form.', onSelect: startTraining },
+          ]) },
+        ]);
+      } else if (stage === 1) {
+        say('Renji', 'YOUR BROTHER', 'Feet first, Haru. The cut follows. Three times — and no rushing to make me look impressive.', [
+          { label: 'Practice a cut  ·  Space', onSelect: () => setDialogue(null) },
+        ]);
+      } else if (stage === 4) {
+        say('Renji', 'YOUR BROTHER · AT THE GATE', 'I could give you a head start. But then you’d spend the rest of the week telling everyone you won.', [
+          { label: 'Try me.', onSelect: () => {
+            advanceTo(5);
+            setDialogue(null);
+            showToast('Renji bolts for the old bridge.', 'normal');
+          } },
+          { label: 'I’m saving my legs for breakfast.', onSelect: () => {
+            advanceTo(5);
+            setDialogue(null);
+            showToast('Renji bolts for the old bridge anyway.', 'normal');
+          } },
+        ]);
+      } else if (stage >= 5) {
+        say('Renji', 'YOUR BROTHER', stage >= 6 ? 'You know, I let you win that race. I’m going to keep saying that until one of us is old.' : 'Last one to the bridge buys sesame cakes. You heard me.', [
+          { label: 'I heard you.', onSelect: () => setDialogue(null) },
+        ]);
+      } else {
+        say('Renji', 'YOUR BROTHER', 'Take the corner wide when you race through the yard. Hana left a basket right where you’ll trip over it.', [
+          { label: 'I’ll watch my step.', onSelect: () => setDialogue(null) },
+        ]);
+      }
+      return;
+    }
+
+    if (id === 'hana') {
+      if (stage === 2) {
+        say('Hana', 'YOUR LITTLE SISTER · EIGHT', 'I checked the little shrine before breakfast. The bell cord is tied in a different knot, and the mud underneath is still wet. Everyone was talking. Nobody looked.', [
+          { label: 'You noticed all of that?', onSelect: () => {
+            advanceTo(3);
+            say('Hana', 'YOUR LITTLE SISTER · EIGHT', 'I notice when people are pretending nothing happened. Come on — let’s tell Mother before Renji tells her we broke something.', [
+              { label: 'Let’s go together.', onSelect: () => setDialogue(null) },
+            ]);
+          } },
+          { label: 'You shouldn’t investigate alone.', onSelect: () => {
+            advanceTo(3);
+            say('Hana', 'YOUR LITTLE SISTER · EIGHT', 'I wasn’t alone. I came to tell you. There’s a difference.', [
+              { label: 'You’re right. Let’s tell Mother.', onSelect: () => setDialogue(null) },
+            ]);
+          } },
+        ]);
+      } else if (stage > 2) {
+        say('Hana', 'YOUR LITTLE SISTER', 'I’m not following anyone. I’m just taking the long way to the garden. If you come too, that’s your idea.', [
+          { label: 'Of course it is.', onSelect: () => setDialogue(null) },
+        ]);
+      } else {
+        say('Hana', 'YOUR LITTLE SISTER · EIGHT', 'There’s a beetle carrying a petal twice its size. Come look — no, closer. It’s going to turn around any second.', [
+          { label: 'Show me.', onSelect: () => setDialogue(null) },
+        ]);
+      }
+      return;
+    }
+
+    if (id === 'chiyo') {
+      if (stage === 3) {
+        say('Chiyo', 'YOUR MOTHER', 'You both have that look — the one you get when you have something to say and are deciding who should say it first.', [
+          { label: 'Hana found something at the shrine.', onSelect: () => {
+            advanceTo(4);
+            say('Chiyo', 'YOUR MOTHER', 'Thank you for bringing it to me. Keep this quiet for now. Your father is expecting a visitor, and I would rather know who is asking questions before they know what we’ve seen.', [
+              { label: 'I understand.', onSelect: () => setDialogue(null) },
+            ]);
+          } },
+        ]);
+      } else {
+        say('Chiyo', 'YOUR MOTHER', stage >= 4 ? 'A quiet word can be a kind of shelter. Remember that, Haruto. And don’t let the rice cool while you’re thinking about it.' : 'Your tea has gone cold. You were out in the yard with your thoughts again, weren’t you?', [
+          { label: 'I’ll be there in a moment.', onSelect: () => setDialogue(null) },
+        ]);
+      }
+      return;
+    }
+
+    if (id === 'masanori') {
+      say('Masanori', 'YOUR FATHER · RETAINER TO THE LORD', 'The lord’s messenger is due before the week is out. Until then, your practice belongs to the courtyard. Your childhood belongs somewhere beyond it.', [
+        { label: 'I’ll remember.', onSelect: () => setDialogue(null) },
+      ]);
+      return;
+    }
+
+    if (id === 'genzo') {
+      say('Genzō', 'YOUR GRANDFATHER · RETIRED SAMURAI', 'There are two ways to hold a sword: by the handle, and by the life on the other end. One takes longer to learn.', [
+        { label: 'I’ll keep thinking about that.', onSelect: () => setDialogue(null) },
+      ]);
+      return;
+    }
+
+    if (id === 'shrine') {
+      if (stage < 3) {
+        say('The little shrine', 'ESTATE GARDEN', 'A silk cord hangs below the bell. It has been retied in a smaller knot than the keeper’s broad, familiar hands would make.', [
+          { label: 'Remember the knot.', onSelect: () => setDialogue(null) },
+        ]);
+      } else {
+        say('The little shrine', 'ESTATE GARDEN', 'The bell is still. A fine thread of dew catches on the knot Hana noticed.', [
+          { label: 'Leave it as it is.', onSelect: () => setDialogue(null) },
+        ]);
+      }
+      return;
+    }
+
+    if (id === 'bridge') {
+      if (stage === 5) {
+        advanceTo(6);
+        say('The old bridge', 'HOSHINA VALLEY', 'The boards give a soft complaint above the clear river. Renji is already on the far bank, looking entirely too pleased with himself. Somewhere ahead, the village is beginning to wake.', [
+          { label: 'The morning is only beginning.', onSelect: () => setDialogue(null) },
+        ]);
+      } else {
+        say('The old bridge', 'HOSHINA VALLEY', 'Water slips over the stones below. A path runs toward the village, and another follows the river into the trees.', [
+          { label: 'Take a moment to listen.', onSelect: () => setDialogue(null) },
+        ]);
+      }
+    }
+  }, [advanceTo, say, showToast, startTraining]);
+
+  useEffect(() => {
+    handlersRef.current = { handleInteract, doStrike };
+  }, [handleInteract, doStrike]);
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return undefined;
+    const world = createWorld(host, { onNearby: setNearby });
+    worldRef.current = world;
+    let raf = 0;
+    let previous = performance.now();
+    const frame = (now) => {
+      const dt = (now - previous) / 1000;
+      previous = now;
+      const active = startedRef.current && !dialogueRef.current && !pausedRef.current && !controlsOpenRef.current && !trainingRef.current;
+      world.update(dt, { ...keysRef.current, enabled: active, bokken: trainingRef.current });
+      raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(raf);
+      world.dispose();
+      worldRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (started) worldRef.current?.setQuestTarget(TARGETS[questStage]);
+    else worldRef.current?.setQuestTarget(null);
+  }, [started, questStage]);
+
+  useEffect(() => {
+    if (!started) return undefined;
+    const interval = window.setInterval(() => {
+      const minutes = Math.floor((Date.now() - startedAtRef.current) / 18000);
+      const total = 6 * 60 + 40 + minutes;
+      const hour = Math.floor(total / 60) % 12 || 12;
+      const minute = total % 60;
+      setGameClock(`${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`);
+    }, 1200);
+    return () => window.clearInterval(interval);
+  }, [started]);
+
+  useEffect(() => {
+    if (!toast) return undefined;
+    const timeout = window.setTimeout(() => setToast(null), toast.tone === 'complete' ? 4300 : 2600);
+    return () => window.clearTimeout(timeout);
+  }, [toast, toastKey]);
+
+  useEffect(() => {
+    const keyMap = {
+      KeyW: 'forward', ArrowUp: 'forward',
+      KeyS: 'backward', ArrowDown: 'backward',
+      KeyA: 'left', ArrowLeft: 'left',
+      KeyD: 'right', ArrowRight: 'right',
+      ShiftLeft: 'run', ShiftRight: 'run',
+    };
+    const onKeyDown = (event) => {
+      if (keyMap[event.code]) {
+        keysRef.current[keyMap[event.code]] = true;
+        event.preventDefault();
+      }
+      if (event.code === 'Enter' && !startedRef.current) {
+        beginGame();
+        return;
+      }
+      if (event.code === 'Escape') {
+        if (dialogueRef.current) setDialogue(null);
+        else if (startedRef.current) setPaused((value) => !value);
+        setControlsOpen(false);
+        return;
+      }
+      if (event.code === 'KeyE' && startedRef.current && !dialogueRef.current && !trainingRef.current && !paused && !controlsOpen) {
+        event.preventDefault();
+        const id = worldRef.current?.interact();
+        handlersRef.current.handleInteract?.(id);
+      }
+      if (event.code === 'Space' && trainingRef.current && !event.repeat) {
+        event.preventDefault();
+        handlersRef.current.doStrike?.();
+      }
+      if (event.code === 'KeyP' && startedRef.current && !dialogueRef.current) setPaused((value) => !value);
+      if (event.code === 'KeyH' && startedRef.current && !dialogueRef.current) setControlsOpen((value) => !value);
+    };
+    const onKeyUp = (event) => {
+      if (keyMap[event.code]) keysRef.current[keyMap[event.code]] = false;
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+    };
+  });
+
+  const beginGame = useCallback(() => {
+    startedAtRef.current = Date.now();
+    setGameClock('06:40');
+    setStarted(true);
+    setPaused(false);
+    showToast('The courtyard wakes with you.', 'normal');
+  }, [showToast]);
+
+  const restart = useCallback(() => {
+    setStarted(false);
+    setPaused(false);
+    setDialogue(null);
+    setQuestStage(0);
+    setTraining(false);
+    setStrikeCount(0);
+    setNearby(null);
+    setGameClock('06:40');
+    startedRef.current = false;
+    worldRef.current?.reset();
+    worldRef.current?.setQuestTarget(null);
+    showToast('A new morning begins.', 'normal');
+  }, [showToast]);
+
+  const activeQuest = QUESTS[questStage];
+
+  return (
+    <main className="game-shell">
+      <div className="world-host" ref={hostRef} />
+      <div className="world-grade" />
+      <div className="world-grain" />
+      <div className="world-vignette" />
+
+      <Header gameClock={gameClock} started={started} onHelp={() => setControlsOpen(true)} onRestart={restart} />
+
+      {!started && <Intro onStart={beginGame} />}
+
+      {started && !paused && (
+        <>
+          <QuestCard stage={questStage} />
+          <div className="character-status"><span className="status-dot" /><span>HARUTO</span><b>AGE 10</b></div>
+          <div className="location-tag"><Leaf size={13} strokeWidth={1.5} /><span>{questStage < 5 ? 'HOSHINA ESTATE' : 'RIVER ROAD'}</span></div>
+          <div className="controls-hint"><span className="hint-key">W</span><span className="hint-key">A</span><span className="hint-key">S</span><span className="hint-key">D</span><span>MOVE</span><i /> <span className="hint-key hint-wide">SHIFT</span><span>RUN</span><i /> <span className="hint-key">E</span><span>INTERACT</span></div>
+          {nearby && !dialogue && !training && (
+            <button className="interact-prompt" onClick={() => handleInteract(nearby.id)}>
+              <span className="interact-key">E</span>
+              <span className="interact-copy"><small>{nearby.type === 'person' ? 'A MOMENT WITH' : 'TAKE A CLOSER LOOK'}</small><strong>{nearby.label.replace('Talk to ', '')}</strong></span>
+              <ArrowUpRight size={16} strokeWidth={1.5} />
+            </button>
+          )}
+          {training && (
+            <div className="training-card">
+              <div className="training-topline"><Swords size={15} strokeWidth={1.5} /><span>RENJI’S LESSON</span><span className="training-count">0{strikeCount}<i> / 03</i></span></div>
+              <h3>Watch the feet. Then the blade.</h3>
+              <div className="strike-track"><span style={{ width: `${(strikeCount / 3) * 100}%` }} /></div>
+              <button className="strike-button" onClick={doStrike}><span className="space-key">SPACE</span> Practice a cut <ArrowRight size={14} /></button>
+            </div>
+          )}
+          <div className="camera-caption"><span className="mouse-icon small-mouse"><span /></span> DRAG TO LOOK</div>
+        </>
+      )}
+
+      {paused && started && (
+        <div className="pause-screen">
+          <div className="pause-card">
+            <div className="pause-emblem"><Crest size={54} /></div>
+            <span className="panel-kicker">THE VALLEY CAN WAIT</span>
+            <h2>Take your time.</h2>
+            <p>The morning will be here when you return.</p>
+            <button className="begin-button pause-button" onClick={() => setPaused(false)}><span className="begin-icon"><ArrowRight size={16} /></span><span>Return to the valley</span></button>
+            <button className="text-button" onClick={restart}>Begin the morning again</button>
+          </div>
+        </div>
+      )}
+
+      {dialogue && <DialoguePanel dialogue={dialogue} onClose={closeDialogue} />}
+      {controlsOpen && <ControlsPanel onClose={() => setControlsOpen(false)} />}
+
+      {toast && started && !dialogue && (
+        <div key={toastKey} className={`story-toast ${toast.tone === 'complete' ? 'toast-complete' : ''}`}>
+          <span className="toast-icon">{toast.tone === 'complete' ? <Sparkles size={14} /> : <Footprints size={14} />}</span>
+          <span>{toast.message}</span>
+        </div>
+      )}
+
+      <footer className={`world-footer ${started ? 'footer-playing' : ''}`}>
+        <span className="footer-mark"><Crest size={23} /></span>
+        <span>HOSHINA VALLEY</span><i />
+        <span>{started ? activeQuest.place : 'A FICTIONAL REGION, SENGOKU-INSPIRED JAPAN'}</span>
+        {started && <span className="footer-right">A STORY THAT REMEMBERS <span>·</span> 01</span>}
+      </footer>
+
+      {started && !dialogue && !paused && !controlsOpen && !training && nearby && (
+        <div className="accessibility-action" aria-hidden="true"><MessageCircle size={14} /></div>
+      )}
+
+      {started && !dialogue && !paused && !controlsOpen && !training && !nearby && questStage === 6 && (
+        <div className="free-roam-note"><span className="free-roam-mark"><Sparkles size={13} /></span> No hurry. The valley is yours to explore.</div>
+      )}
+    </main>
+  );
+}
+
+export default App;
