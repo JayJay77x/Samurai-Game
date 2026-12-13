@@ -132,11 +132,14 @@ export function createGamepadPoller() {
         || curButtons[GAMEPAD_BUTTON.L3],
       );
 
+      const stickX = axes[0] || 0;
+      const stickY = axes[1] || 0;
+      const useHorizontalStick = Math.abs(stickX) > Math.abs(stickY);
       const rawNav = {
-        up: Boolean(curButtons[GAMEPAD_BUTTON.DPAD_UP] || (axes[1] || 0) < -NAV_AXIS_THRESHOLD),
-        down: Boolean(curButtons[GAMEPAD_BUTTON.DPAD_DOWN] || (axes[1] || 0) > NAV_AXIS_THRESHOLD),
-        left: Boolean(curButtons[GAMEPAD_BUTTON.DPAD_LEFT] || (axes[0] || 0) < -NAV_AXIS_THRESHOLD),
-        right: Boolean(curButtons[GAMEPAD_BUTTON.DPAD_RIGHT] || (axes[0] || 0) > NAV_AXIS_THRESHOLD),
+        up: Boolean(curButtons[GAMEPAD_BUTTON.DPAD_UP] || (!useHorizontalStick && stickY < -NAV_AXIS_THRESHOLD)),
+        down: Boolean(curButtons[GAMEPAD_BUTTON.DPAD_DOWN] || (!useHorizontalStick && stickY > NAV_AXIS_THRESHOLD)),
+        left: Boolean(curButtons[GAMEPAD_BUTTON.DPAD_LEFT] || (useHorizontalStick && stickX < -NAV_AXIS_THRESHOLD)),
+        right: Boolean(curButtons[GAMEPAD_BUTTON.DPAD_RIGHT] || (useHorizontalStick && stickX > NAV_AXIS_THRESHOLD)),
       };
 
       const nav = { up: false, down: false, left: false, right: false };

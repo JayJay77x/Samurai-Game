@@ -749,13 +749,13 @@ function App() {
           }
         } else if (pausedRef.current) {
           if (pad.nav.up || pad.nav.left) handlersRef.current.movePauseSelection?.(-1);
-          if (pad.nav.down || pad.nav.right) handlersRef.current.movePauseSelection?.(1);
+          else if (pad.nav.down || pad.nav.right) handlersRef.current.movePauseSelection?.(1);
           if (pad.pressed.confirm) handlersRef.current.confirmPauseSelection?.();
           else if (pad.pressed.cancel || pad.pressed.pause) setPaused(false);
           else if (pad.pressed.controls) setControlsOpen(true);
         } else if (dialogueRef.current) {
           if (pad.nav.up || pad.nav.left) handlersRef.current.moveDialogueSelection?.(-1);
-          if (pad.nav.down || pad.nav.right) handlersRef.current.moveDialogueSelection?.(1);
+          else if (pad.nav.down || pad.nav.right) handlersRef.current.moveDialogueSelection?.(1);
           if (pad.pressed.confirm) handlersRef.current.confirmDialogueChoice?.();
           else if (pad.pressed.cancel) setDialogue(null);
         } else {
