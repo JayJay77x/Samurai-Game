@@ -194,6 +194,7 @@ function DialoguePanel({ dialogue, selectedIndex, onSelectIndex, onClose, inputM
               key={`${choice.label}-${index}`}
               role="option"
               aria-selected={isSelected}
+              onFocus={() => onSelectIndex(index)}
               onMouseEnter={() => onSelectIndex(index)}
               onClick={choice.onSelect}
             >
@@ -274,6 +275,7 @@ function PauseMenu({ selectedIndex, onSelectIndex, onResume, onControls, onResta
                 role="menuitem"
                 aria-current={isSelected ? 'true' : undefined}
                 className={`pause-menu-item ${item.primary ? 'is-primary' : ''} ${isSelected ? 'is-selected' : ''}`}
+                onFocus={() => onSelectIndex(index)}
                 onMouseEnter={() => onSelectIndex(index)}
                 onClick={item.action}
               >
