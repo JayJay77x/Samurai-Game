@@ -57,8 +57,8 @@ const EMPTY_NAV = {
 
 export function createGamepadPoller() {
   let prevButtons = [];
-  const navTimers = { up: 0, down: 0, left: 0, right: 0 };
-  const prevNav = { up: false, down: false, left: false, right: false };
+  let prevNavStep = 0;
+  let navTimer = 0;
 
   return {
     poll(dt = 0.016) {
@@ -77,14 +77,8 @@ export function createGamepadPoller() {
 
       if (!pad) {
         prevButtons = [];
-        prevNav.up = false;
-        prevNav.down = false;
-        prevNav.left = false;
-        prevNav.right = false;
-        navTimers.up = 0;
-        navTimers.down = 0;
-        navTimers.left = 0;
-        navTimers.right = 0;
+        prevNavStep = 0;
+        navTimer = 0;
         return {
           connected: false,
           active: false,
@@ -134,32 +128,38 @@ export function createGamepadPoller() {
 
       const stickX = axes[0] || 0;
       const stickY = axes[1] || 0;
-      const useHorizontalStick = Math.abs(stickX) > Math.abs(stickY);
-      const rawNav = {
-        up: Boolean(curButtons[GAMEPAD_BUTTON.DPAD_UP] || (!useHorizontalStick && stickY < -NAV_AXIS_THRESHOLD)),
-        down: Boolean(curButtons[GAMEPAD_BUTTON.DPAD_DOWN] || (!useHorizontalStick && stickY > NAV_AXIS_THRESHOLD)),
-        left: Boolean(curButtons[GAMEPAD_BUTTON.DPAD_LEFT] || (useHorizontalStick && stickX < -NAV_AXIS_THRESHOLD)),
-        right: Boolean(curButtons[GAMEPAD_BUTTON.DPAD_RIGHT] || (useHorizontalStick && stickX > NAV_AXIS_THRESHOLD)),
-      };
-
-      const nav = { up: false, down: false, left: false, right: false };
-      for (const dir of ['up', 'down', 'left', 'right']) {
-        if (rawNav[dir]) {
-          if (!prevNav[dir]) {
-            nav[dir] = true;
-            navTimers[dir] = NAV_REPEAT_INITIAL;
-          } else {
-            navTimers[dir] -= dt;
-            if (navTimers[dir] <= 0) {
-              nav[dir] = true;
-              navTimers[dir] = NAV_REPEAT_INTERVAL;
-            }
-          }
-        } else {
-          navTimers[dir] = 0;
-        }
-        prevNav[dir] = rawNav[dir];
+      let rawNavStep = 0;
+      if (dpadY !== 0) rawNavStep = dpadY > 0 ? -1 : 1;
+      else if (dpadX !== 0) rawNavStep = dpadX < 0 ? -1 : 1;
+      else if (Math.abs(stickY) >= Math.abs(stickX) && Math.abs(stickY) > NAV_AXIS_THRESHOLD) {
+        rawNavStep = stickY < 0 ? -1 : 1;
+      } else if (Math.abs(stickX) > NAV_AXIS_THRESHOLD) {
+        rawNavStep = stickX < 0 ? -1 : 1;
       }
+
+      let emittedStep = 0;
+      if (rawNavStep !== 0) {
+        if (rawNavStep !== prevNavStep) {
+          emittedStep = rawNavStep;
+          navTimer = NAV_REPEAT_INITIAL;
+        } else {
+          navTimer -= dt;
+          if (navTimer <= 0) {
+            emittedStep = rawNavStep;
+            navTimer = NAV_REPEAT_INTERVAL;
+          }
+        }
+      } else {
+        navTimer = 0;
+      }
+      prevNavStep = rawNavStep;
+
+      const nav = {
+        up: emittedStep === -1,
+        down: emittedStep === 1,
+        left: false,
+        right: false,
+      };
 
       const pressed = {
         confirm: justPressed(GAMEPAD_BUTTON.A),
