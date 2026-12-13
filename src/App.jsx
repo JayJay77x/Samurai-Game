@@ -309,7 +309,7 @@ function PauseMenu({ selectedIndex, onSelectIndex, onResume, onControls, onResta
   );
 }
 
-function ControlsPanel({ onClose, inputMode }) {
+function ControlsPanel({ onClose, inputMode, panelRef }) {
   const closeRef = useRef(null);
   const isGamepad = inputMode === 'gamepad';
 
@@ -329,7 +329,7 @@ function ControlsPanel({ onClose, inputMode }) {
   ];
 
   return (
-    <div className="controls-panel" role="dialog" aria-modal="true" aria-label="Game controls">
+    <div ref={panelRef} className="controls-panel" role="dialog" aria-modal="true" aria-label="Game controls">
       <button ref={closeRef} className="controls-close" onClick={onClose} aria-label="Close controls"><X size={16} /></button>
       <span className="panel-kicker">FIELD NOTES · KEYBOARD & CONTROLLER</span>
       <h3>Move at your own pace.</h3>
@@ -366,6 +366,7 @@ function ControlsPanel({ onClose, inputMode }) {
 function App() {
   const hostRef = useRef(null);
   const worldRef = useRef(null);
+  const controlsPanelRef = useRef(null);
   const keysRef = useRef({ ...EMPTY_KEYS });
   const gamepadPollerRef = useRef(null);
   const startedRef = useRef(false);
@@ -738,6 +739,13 @@ function App() {
       // Process edge-triggered gamepad actions by current UI state.
       if (pad.connected) {
         if (controlsOpenRef.current) {
+          const scrollPanel = controlsPanelRef.current;
+          if (scrollPanel) {
+            const scrollAxis = Math.abs(pad.lookY) > 0.01 ? pad.lookY : -pad.moveY;
+            if (Math.abs(scrollAxis) > 0.01) {
+              scrollPanel.scrollTop += scrollAxis * 340 * dt;
+            }
+          }
           if (pad.pressed.cancel || pad.pressed.confirm || pad.pressed.controls || pad.pressed.pause) {
             setControlsOpen(false);
           }
@@ -848,7 +856,13 @@ function App() {
 
       // 1. Controls overlay open
       if (controlsOpenRef.current) {
-        if (['Escape', 'KeyH', 'Enter', 'Space', 'Backspace'].includes(event.code)) {
+        if (['ArrowUp', 'KeyW'].includes(event.code)) {
+          event.preventDefault();
+          if (controlsPanelRef.current) controlsPanelRef.current.scrollTop -= 48;
+        } else if (['ArrowDown', 'KeyS'].includes(event.code)) {
+          event.preventDefault();
+          if (controlsPanelRef.current) controlsPanelRef.current.scrollTop += 48;
+        } else if (['Escape', 'KeyH', 'Enter', 'Space', 'Backspace'].includes(event.code)) {
           event.preventDefault();
           if (!event.repeat) setControlsOpen(false);
         }
@@ -1074,7 +1088,7 @@ function App() {
           inputMode={inputMode}
         />
       )}
-      {controlsOpen && <ControlsPanel onClose={() => setControlsOpen(false)} inputMode={inputMode} />}
+      {controlsOpen && <ControlsPanel panelRef={controlsPanelRef} onClose={() => setControlsOpen(false)} inputMode={inputMode} />}
 
       {toast && started && !dialogue && (
         <div key={toastKey} className={`story-toast ${toast.tone === 'complete' ? 'toast-complete' : ''}`}>
