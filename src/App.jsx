@@ -857,12 +857,12 @@ function App() {
 
       // 2. Intro screen
       if (!startedRef.current) {
-        if ((event.code === 'Enter' || event.code === 'Space') && !event.repeat) {
+        if (event.code === 'Enter' || event.code === 'Space') {
           event.preventDefault();
-          handlersRef.current.beginGame?.();
-        } else if (event.code === 'KeyH' && !event.repeat) {
+          if (!event.repeat) handlersRef.current.beginGame?.();
+        } else if (event.code === 'KeyH') {
           event.preventDefault();
-          setControlsOpen(true);
+          if (!event.repeat) setControlsOpen(true);
         }
         return;
       }
@@ -875,15 +875,15 @@ function App() {
         } else if (['ArrowDown', 'KeyS', 'ArrowRight', 'KeyD'].includes(event.code)) {
           event.preventDefault();
           handlersRef.current.movePauseSelection?.(1);
-        } else if (['Enter', 'Space', 'KeyE'].includes(event.code) && !event.repeat) {
+        } else if (['Enter', 'Space', 'KeyE'].includes(event.code)) {
           event.preventDefault();
-          handlersRef.current.confirmPauseSelection?.();
-        } else if (['Escape', 'KeyP', 'Backspace'].includes(event.code) && !event.repeat) {
+          if (!event.repeat) handlersRef.current.confirmPauseSelection?.();
+        } else if (['Escape', 'KeyP', 'Backspace'].includes(event.code)) {
           event.preventDefault();
-          setPaused(false);
-        } else if (event.code === 'KeyH' && !event.repeat) {
+          if (!event.repeat) setPaused(false);
+        } else if (event.code === 'KeyH') {
           event.preventDefault();
-          setControlsOpen(true);
+          if (!event.repeat) setControlsOpen(true);
         }
         return;
       }
@@ -896,18 +896,18 @@ function App() {
         } else if (['ArrowDown', 'KeyS', 'ArrowRight', 'KeyD'].includes(event.code)) {
           event.preventDefault();
           handlersRef.current.moveDialogueSelection?.(1);
-        } else if (['Enter', 'Space', 'KeyE'].includes(event.code) && !event.repeat) {
+        } else if (['Enter', 'Space', 'KeyE'].includes(event.code)) {
           event.preventDefault();
-          handlersRef.current.confirmDialogueChoice?.();
-        } else if (['Escape', 'Backspace'].includes(event.code) && !event.repeat) {
+          if (!event.repeat) handlersRef.current.confirmDialogueChoice?.();
+        } else if (['Escape', 'Backspace'].includes(event.code)) {
           event.preventDefault();
-          setDialogue(null);
-        } else if (event.code.startsWith('Digit') && !event.repeat) {
+          if (!event.repeat) setDialogue(null);
+        } else if (event.code.startsWith('Digit')) {
           const digit = Number(event.code.slice(5));
           const choices = dialogueRef.current?.choices || [];
           if (digit >= 1 && digit <= choices.length) {
             event.preventDefault();
-            handlersRef.current.confirmDialogueChoice?.(digit - 1);
+            if (!event.repeat) handlersRef.current.confirmDialogueChoice?.(digit - 1);
           }
         }
         return;
