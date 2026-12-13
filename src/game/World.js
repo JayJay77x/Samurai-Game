@@ -1118,15 +1118,25 @@ export function createWorld(host, callbacks = {}) {
       elapsed += dt;
       const previous = player.root.position.clone();
       let moving = false;
+      const cameraActive = input.cameraEnabled ?? input.enabled;
+      if (cameraActive) {
+        if (input.lookX) cameraState.yaw -= input.lookX * 2.1 * dt;
+        if (input.lookY) cameraState.pitch = clamp(cameraState.pitch + input.lookY * 1.1 * dt, 0.14, 0.58);
+      }
       if (input.enabled) {
-        const forwardAxis = (input.forward ? 1 : 0) - (input.backward ? 1 : 0);
-        const sideAxis = (input.right ? 1 : 0) - (input.left ? 1 : 0);
-        const length = Math.hypot(forwardAxis, sideAxis);
-        if (length > 0.01) {
+        const digitalForward = (input.forward ? 1 : 0) - (input.backward ? 1 : 0);
+        const digitalSide = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+        const rawForward = Math.abs(input.moveY || 0) > 0.01 ? input.moveY : digitalForward;
+        const rawSide = Math.abs(input.moveX || 0) > 0.01 ? input.moveX : digitalSide;
+        const rawLength = Math.hypot(rawForward, rawSide);
+        if (rawLength > 0.01) {
           moving = true;
-          const speed = input.run ? 5.3 : 3.15;
-          const forward = new THREE.Vector3(Math.sin(cameraState.yaw), 0, -Math.cos(cameraState.yaw));
-          const right = new THREE.Vector3(Math.cos(cameraState.yaw), 0, Math.sin(cameraState.yaw));
+          const magnitude = Math.min(1, rawLength);
+          const forwardAxis = rawForward / rawLength;
+          const sideAxis = rawSide / rawLength;
+          const speed = (input.run ? 5.3 : 3.15) * magnitude;
+          const forward = new THREE.Vector3(-Math.sin(cameraState.yaw), 0, -Math.cos(cameraState.yaw));
+          const right = new THREE.Vector3(Math.cos(cameraState.yaw), 0, -Math.sin(cameraState.yaw));
           const movement = forward.multiplyScalar(forwardAxis).add(right.multiplyScalar(sideAxis)).normalize();
           const nextX = player.root.position.x + movement.x * speed * dt;
           const nextZ = player.root.position.z + movement.z * speed * dt;
@@ -1265,6 +1275,10 @@ export function createWorld(host, callbacks = {}) {
     },
     setCameraYaw(value) {
       cameraState.yaw = value;
+    },
+    recenterCamera() {
+      cameraState.yaw = player.root.rotation.y;
+      cameraState.pitch = 0.29;
     },
     dispose() {
       resizeObserver.disconnect();
