@@ -62,12 +62,8 @@ function M.refreshPoseViewport(vp: ViewportFrame, yawDeg: number?, zoom: number?
 	return clone
 end
 
-function M.refreshAll(pVp: ViewportFrame, sVp: ViewportFrame, pYaw: number, sYaw: number, grid: Frame)
+function M.refreshAll(pVp: ViewportFrame, sVp: ViewportFrame, pYaw: number, sYaw: number, _grid: Frame?)
 	M.refreshViewport(pVp, pYaw); M.refreshViewport(sVp, sYaw)
-	for _, c in ipairs(grid:GetChildren()) do
-		local cvp = c:FindFirstChild("CardViewport")
-		if cvp and cvp:IsA("ViewportFrame") then M.refreshPoseViewport(cvp) end
-	end
 end
 
 function M.bindDragOrbit(zone: GuiObject, onRotate: (number) -> ())
@@ -99,7 +95,14 @@ end
 local function computeStageCFrame(): CFrame?
 	local stage = workspace:FindFirstChild("GridironShowcaseStage")
 	if not stage then return nil end
-	local camPart = stage:FindFirstChild("Cam_Home", true) or stage:FindFirstChild("CameraPart", true) or stage:FindFirstChild("ShowcaseCamera", true) or stage:FindFirstChild("CamAnchor", true)
+	local markers = stage:FindFirstChild("CameraMarkers")
+	local camPart: Instance? = nil
+	if markers then
+		camPart = markers:FindFirstChild("Cam_Home") or markers:FindFirstChild("CameraPart") or markers:FindFirstChild("Home") or markers:FindFirstChildOfClass("BasePart")
+	end
+	if not camPart then
+		camPart = stage:FindFirstChild("Cam_Home", true) or stage:FindFirstChild("CameraPart", true) or stage:FindFirstChild("ShowcaseCamera", true) or stage:FindFirstChild("CamAnchor", true)
+	end
 	if camPart and camPart:IsA("BasePart") then return camPart.CFrame end
 	local rig = findStageRig(stage)
 	if not rig then return nil end

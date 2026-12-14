@@ -41,23 +41,19 @@ local rc = mk("Frame", hdr, { Name = "RightCluster", Size = UDim2.fromOffset(392
 mk("UIListLayout", rc, { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder })
 
 local function statPill(name: string, badgeHex: string, sym: string, val: string, order: number, w: number)
-	local p = mk("Frame", rc, { Name = name, Size = UDim2.fromOffset(w, 34), BackgroundColor3 = Color3.fromHex("#0B101C"), BackgroundTransparency = 0.12, LayoutOrder = order })
-	corner(p, 17); stroke(p, "#2B374E", 1.1, 0.15)
-	local dot = mk("TextLabel", p, { Size = UDim2.fromOffset(22, 22), Position = UDim2.new(0, 6, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = Color3.fromHex(badgeHex), Font = Enum.Font.GothamBlack, TextSize = 11, TextColor3 = Color3.fromHex("#090D16"), Text = sym })
-	corner(dot, 11)
-	mk("TextLabel", p, { Name = "Value", Size = UDim2.new(1, -36, 1, 0), Position = UDim2.fromOffset(32, 0), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 13, TextColor3 = Color3.fromHex("#F8FAFC"), Text = val, TextXAlignment = Enum.TextXAlignment.Left })
+	local p = mk("Frame", rc, { Name = name, Size = UDim2.fromOffset(w, 34), BackgroundTransparency = 1, LayoutOrder = order })
+	local dot = mk("TextLabel", p, { Size = UDim2.fromOffset(24, 24), Position = UDim2.new(0, 0, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = Color3.fromHex(badgeHex), Font = Enum.Font.GothamBlack, TextSize = 11, TextColor3 = Color3.fromHex("#090D16"), Text = sym })
+	corner(dot, 12)
+	mk("TextLabel", p, { Name = "Value", Size = UDim2.new(1, -30, 1, 0), Position = UDim2.fromOffset(30, 0), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 14, TextColor3 = Color3.fromHex("#FFFFFF"), Text = val, TextXAlignment = Enum.TextXAlignment.Left })
 end
 
-statPill("CoinsPill", "#FACC15", "C", "1,750", 1, 98)
-statPill("RepPill", "#A855F7", "R", "0", 2, 74)
+statPill("CoinsPill", "#FACC15", "C", "1,750", 1, 92)
+statPill("RepPill", "#A855F7", "R", "0", 2, 66)
 
-local chip = mk("TextButton", rc, { Name = "ProfileChip", Size = UDim2.fromOffset(198, 42), BackgroundColor3 = Color3.fromHex("#0B101C"), BackgroundTransparency = 0.12, Text = "", AutoButtonColor = false, LayoutOrder = 3 })
-corner(chip, 21); stroke(chip, "#334155", 1.2, 0.1)
-mk("TextLabel", chip, { Name = "PlayerName", Size = UDim2.new(1, -54, 0, 16), Position = UDim2.fromOffset(12, 6), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 12, TextColor3 = Color3.fromHex("#FFFFFF"), Text = "PLAYER", TextXAlignment = Enum.TextXAlignment.Right, TextTruncate = Enum.TextTruncate.AtEnd })
-mk("TextLabel", chip, { Name = "RepMeta", Size = UDim2.new(1, -54, 0, 14), Position = UDim2.fromOffset(12, 22), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 10, TextColor3 = Color3.fromHex("#FACC15"), Text = "ROOKIE · 0 REP", TextXAlignment = Enum.TextXAlignment.Right, TextTruncate = Enum.TextTruncate.AtEnd })
-local av = mk("ImageLabel", chip, { Name = "Avatar", Size = UDim2.fromOffset(32, 32), Position = UDim2.new(1, -5, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), BackgroundColor3 = Color3.fromHex("#1E293B"), Image = "" })
-corner(av, 16); stroke(av, "#FACC15", 1.5, 0.05)
+local chip = mk("TextButton", rc, { Name = "ProfileChip", Size = UDim2.fromOffset(196, 44), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, LayoutOrder = 3 })
+mk("TextLabel", chip, { Name = "PlayerName", Size = UDim2.new(1, -50, 0, 17), Position = UDim2.fromOffset(0, 6), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 13, TextColor3 = Color3.fromHex("#FFFFFF"), Text = "PLAYER", TextXAlignment = Enum.TextXAlignment.Right, TextTruncate = Enum.TextTruncate.AtEnd })
+mk("TextLabel", chip, { Name = "RepMeta", Size = UDim2.new(1, -50, 0, 14), Position = UDim2.fromOffset(0, 24), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 10, TextColor3 = Color3.fromHex("#FACC15"), Text = "ROOKIE · 0 REP", TextXAlignment = Enum.TextXAlignment.Right, TextTruncate = Enum.TextTruncate.AtEnd })
+local av = mk("ImageLabel", chip, { Name = "Avatar", Size = UDim2.fromOffset(38, 38), Position = UDim2.new(1, 0, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), BackgroundColor3 = Color3.fromHex("#1E293B"), Image = "" })
+corner(av, 19); stroke(av, "#FACC15", 1.8, 0)
 
-mk("Frame", root, { Name = "HeaderDivider", Size = UDim2.new(1, -64, 0, 1), Position = UDim2.fromOffset(32, 124), BackgroundColor3 = Color3.fromHex("#334155"), BackgroundTransparency = 0.45, BorderSizePixel = 0 })
-
-print("[f17_hub 02] Patched safe-area Header & RightCluster.")
+print("[f17_hub 02] Patched spotless safe-area Header & floating RightCluster (no stray divider).")
