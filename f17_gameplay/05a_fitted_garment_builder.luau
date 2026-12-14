@@ -1,27 +1,18 @@
--- f17_gameplay/05a_fitted_garment_builder.luau
--- Edit-mode idempotent chunk (<8KB): installs GridironCosmetics.FittedGarmentBuilder.
-
+-- f17_gameplay/05a_fitted_garment_builder.luau (<8KB): GridironCosmetics.FittedGarmentBuilder.
 local RS = game:GetService("ReplicatedStorage")
 local root = RS:FindFirstChild("GridironCosmetics")
-if not (root and root:IsA("Folder")) then
-	if root then root:Destroy() end
-	root = Instance.new("Folder"); root.Name = "GridironCosmetics"; root.Parent = RS
-end
-local old = root:FindFirstChild("FittedGarmentBuilder")
-if old then old:Destroy() end
-
-local bMod = Instance.new("ModuleScript")
-bMod.Name = "FittedGarmentBuilder"
+if not (root and root:IsA("Folder")) then if root then root:Destroy() end; root = Instance.new("Folder"); root.Name = "GridironCosmetics"; root.Parent = RS end
+local old = root:FindFirstChild("FittedGarmentBuilder"); if old then old:Destroy() end
+local bMod = Instance.new("ModuleScript"); bMod.Name = "FittedGarmentBuilder"
 bMod.Source = [=[
 local M = {}
 local FAB, SMP, CYL, SPH = Enum.Material.Fabric, Enum.Material.SmoothPlastic, Enum.MeshType.Cylinder, Enum.MeshType.Sphere
 
 local function prep(p: BasePart, h: BasePart, par: Instance, cf: CFrame, col: Color3, mat: Enum.Material)
-	p.Color = col; p.Material = mat; p.CanCollide = false; p.CanTouch = false; p.CanQuery = false
-	p.Massless = true; p.Anchored = false; p.CastShadow = true
-	p.TopSurface = Enum.SurfaceType.Smooth; p.BottomSurface = Enum.SurfaceType.Smooth
-	p.CFrame = cf; p.Parent = par
-	local w = Instance.new("WeldConstraint"); w.Part0 = h; w.Part1 = p; w.Parent = p; return p
+	p.Color, p.Material, p.CanCollide, p.CanTouch, p.CanQuery = col, mat, false, false, false
+	p.Massless, p.Anchored, p.CastShadow, p.CFrame, p.Parent = true, false, true, cf, par
+	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+	local w = Instance.new("WeldConstraint"); w.Part0, w.Part1, w.Parent = h, p, p; return p
 end
 
 function M.CloneShell(par: Instance, h: BasePart, n: string, sc: Vector3, off: CFrame, col: Color3, mat: Enum.Material): BasePart
@@ -39,14 +30,14 @@ function M.AddPart(par: Instance, h: BasePart, n: string, sz: Vector3, off: CFra
 end
 
 local function mkSG(par: BasePart, n: string, face: Enum.NormalId): SurfaceGui
-	local sg = Instance.new("SurfaceGui"); sg.Name = n; sg.Face = face
-	sg.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize; sg.CanvasSize = Vector2.new(256, 256)
-	sg.LightInfluence = 0.35; sg.Parent = par; return sg
+	local sg = Instance.new("SurfaceGui")
+	sg.Name, sg.Face, sg.SizingMode, sg.CanvasSize, sg.LightInfluence, sg.Parent = n, face, Enum.SurfaceGuiSizingMode.FixedSize, Vector2.new(256, 256), 0.35, par
+	return sg
 end
 
 local function mkTxt(p: Instance, sz: UDim2, pos: UDim2, txt: string, ts: number, col: Color3)
-	local l = Instance.new("TextLabel"); l.Size = sz; l.Position = pos; l.BackgroundTransparency = 1
-	l.Font = Enum.Font.GothamBlack; l.TextSize = ts; l.TextColor3 = col; l.Text = txt; l.Parent = p
+	local l = Instance.new("TextLabel")
+	l.Size, l.Position, l.BackgroundTransparency, l.Font, l.TextSize, l.TextColor3, l.Text, l.Parent = sz, pos, 1, Enum.Font.GothamBlack, ts, col, txt, p
 end
 
 local function addBrand(sh: BasePart, lc: Color3, ac: Color3, st: string, num: string)

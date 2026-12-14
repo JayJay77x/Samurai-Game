@@ -1,20 +1,10 @@
--- f17_gameplay/01c_data_manager_core.luau
--- Edit-mode idempotent chunk (<8KB): upgrades ServerScriptService.DataSystems.DataManager
--- with Studio save isolation, RequireBuild, throttled SaveAndAck, and RecordMatchOutcome.
-
+-- f17_gameplay/01c_data_manager_core.luau (<8KB): DataSystems.DataManager with Studio isolation.
 local SSS = game:GetService("ServerScriptService")
 local dsFolder = SSS:WaitForChild("DataSystems")
-local old = dsFolder:FindFirstChild("DataManager")
-if old then old:Destroy() end
-
-local mod = Instance.new("ModuleScript")
-mod.Name = "DataManager"
+local old = dsFolder:FindFirstChild("DataManager"); if old then old:Destroy() end
+local mod = Instance.new("ModuleScript"); mod.Name = "DataManager"
 mod.Source = [=[
-local DSS = game:GetService("DataStoreService")
-local Players = game:GetService("Players")
-local RS = game:GetService("ReplicatedStorage")
-local Run = game:GetService("RunService")
-local SS = game:GetService("ServerStorage")
+local DSS, Players, RS, Run, SS = game:GetService("DataStoreService"), game:GetService("Players"), game:GetService("ReplicatedStorage"), game:GetService("RunService"), game:GetService("ServerStorage")
 local ProfileTemplate = require(script.Parent:WaitForChild("ProfileTemplate"))
 local ProfileSync = require(script.Parent:WaitForChild("ProfileSync"))
 

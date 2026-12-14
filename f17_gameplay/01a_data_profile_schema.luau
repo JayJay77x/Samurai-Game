@@ -1,32 +1,21 @@
--- f17_gameplay/01a_data_profile_schema.luau
--- Edit-mode idempotent chunk (<8KB): creates hub/record remotes, removes stale top-level
--- DataManager, and upgrades ServerScriptService.DataSystems.ProfileTemplate with Appearance.
+-- f17_gameplay/01a_data_profile_schema.luau (<8KB): remotes + DataSystems.ProfileTemplate.
 
-local RS = game:GetService("ReplicatedStorage")
-local SSS = game:GetService("ServerScriptService")
-local SS = game:GetService("ServerStorage")
-
+local RS, SSS, SS = game:GetService("ReplicatedStorage"), game:GetService("ServerScriptService"), game:GetService("ServerStorage")
 local function ensure(parent: Instance, cls: string, name: string): Instance
 	local ex = parent:FindFirstChild(name)
 	if ex and ex:IsA(cls) then return ex end
 	if ex then ex:Destroy() end
 	local i = Instance.new(cls); i.Name = name; i.Parent = parent; return i
 end
-
-for _, stale in ipairs({ "DataManager", "DataProfileSchema" }) do
-	local f = SSS:FindFirstChild(stale); if f then f:Destroy() end
-end
-
+for _, s in ipairs({ "DataManager", "DataProfileSchema" }) do local f = SSS:FindFirstChild(s); if f then f:Destroy() end end
 for _, r in ipairs({
 	{ RS, "RemoteFunction", "GetPlayerProfile" }, { RS, "RemoteFunction", "SavePlayerProfile" },
 	{ RS, "RemoteFunction", "CheckBuildGate" }, { RS, "RemoteEvent", "PlayerProfileLoaded" },
 	{ RS, "RemoteEvent", "PlayerProfileSaved" }, { RS, "RemoteEvent", "PlayerRecordUpdated" },
 	{ RS, "RemoteEvent", "BuildGateRejected" }, { SS, "BindableEvent", "RecordMatchResult" },
 }) do ensure(r[1], r[2], r[3]) end
-
 local dsFolder = ensure(SSS, "Folder", "DataSystems")
-local oldTpl = dsFolder:FindFirstChild("ProfileTemplate")
-if oldTpl then oldTpl:Destroy() end
+local oldTpl = dsFolder:FindFirstChild("ProfileTemplate"); if oldTpl then oldTpl:Destroy() end
 
 local tpl = Instance.new("ModuleScript")
 tpl.Name = "ProfileTemplate"
