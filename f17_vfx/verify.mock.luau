@@ -135,9 +135,13 @@ end
 local function laces(body)
 	local detail = assert(body:FindFirstChild("GridironVFXLaces"))
 	assert(#detail:GetChildren() == 28 and body.Material == rbx.Enum.Material.Pebble)
+	local origin = body.GridironVFXLaceOrigin
+	assert(origin == body:FindFirstChildOfClass("Attachment"))
 	for _, part in detail:GetChildren() do
 		assert(part.Massless and not part.CanCollide and not part.CanTouch and not part.CanQuery)
-		assert(part.WeldConstraint.Part0 == body and part.WeldConstraint.Part1 == part)
+		local joint = part.RigidConstraint
+		assert(joint.Attachment0 == origin and joint.Attachment1.Parent == part)
+		assert(((part.CFrame * joint.Attachment1.CFrame).Position - body.CFrame.Position).Magnitude < 1e-4)
 	end
 end
 apply()

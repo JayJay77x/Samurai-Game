@@ -4,7 +4,7 @@ In Roblox Studio **Edit mode**, run the numbered Luau chunks in order in the
 command bar. They can be applied again without stacking scripts, remotes, or
 laces. They do not publish assets or change the UI or data systems.
 
-1. `01_football_material.luau` — pebbled brown finish and welded seam stitches
+1. `01_football_material.luau` — pebbled brown finish and rigidly attached seam stitches
    on `Workspace.Football` and ball templates in ReplicatedStorage. Supports
    parts, tools, and models; mark custom-named templates with the boolean
    `GridironFootball` attribute. Existing laces named as such are preserved.

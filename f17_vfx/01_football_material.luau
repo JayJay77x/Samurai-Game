@@ -56,17 +56,27 @@ function Ball.apply(item)
 	local stitches = Instance.new("Folder")
 	stitches.Name = "GridironVFXLaces"
 	stitches:SetAttribute("GridironVFXOwned", true)
+	local origin = body:FindFirstChild("GridironVFXLaceOrigin")
+	if origin and not (origin:IsA("Attachment") and origin:GetAttribute("GridironVFXOwned")) then return end
+	if not origin then
+		origin = Instance.new("Attachment")
+		origin.Name = "GridironVFXLaceOrigin"
+		origin:SetAttribute("GridironVFXOwned", true)
+		origin.Parent = body
+	end
 	local function add(name, x, z, scale, widest, heightOffset, color)
 		local y = height * 0.5 * math.sqrt(math.max(0, 1 - (2*x/length)^2 - (2*z/width)^2))
-		local world = body.CFrame * CFrame.fromMatrix(axis * x + top * (y + heightOffset) + right * z, axis, top, right)
+		local offset = CFrame.fromMatrix(axis * x + top * (y + heightOffset) + right * z, axis, top, right)
 		local detail = Instance.new("Part")
-		detail.Name, detail.Size, detail.CFrame = name, Vector3.new(scale, lace * 0.014, widest), world
+		detail.Name, detail.Size, detail.CFrame = name, Vector3.new(scale, lace * 0.014, widest), body.CFrame * offset
 		detail.Material, detail.Color = Enum.Material.Fabric, color
 		detail.CanCollide, detail.CanTouch, detail.CanQuery, detail.CastShadow = false, false, false, false
 		detail.Massless, detail.RootPriority = true, -127
 		detail.Parent = stitches
-		local joint = Instance.new("WeldConstraint")
-		joint.Part0, joint.Part1, joint.Parent = body, detail, detail
+		local socket = Instance.new("Attachment")
+		socket.CFrame, socket.Parent = offset:Inverse(), detail
+		local joint = Instance.new("RigidConstraint")
+		joint.Attachment0, joint.Attachment1, joint.Parent = origin, socket, detail
 	end
 	local seam, thread = Color3.fromRGB(49, 26, 17), Color3.fromRGB(225, 211, 180)
 	for i = -3, 3 do
