@@ -57,6 +57,16 @@ local function faceShowcaseToCamera(rig: Instance, stage: Instance?)
 		rig:PivotTo(CFrame.lookAt(pos, target))
 		print(string.format("[f17_gameplay 07b] Oriented %s front (-Z) toward %s.", rig.Name, camHome and camHome.Name or "+Z"))
 	end
+	-- Patch GridironShowcaseCamera so RenderStepped keeps front (-Z) facing Cam_Home (+Z) instead of turning backward
+	local sps = SP:FindFirstChild("StarterPlayerScripts")
+	local camScr = sps and sps:FindFirstChild("GridironShowcaseCamera")
+	if camScr and camScr:IsA("LocalScript") and not string.find(camScr.Source, "[GD_FACE_FRONT]", 1, true) then
+		local patched, n = string.gsub(camScr.Source, "CFrame%.Angles%(0, yawOffset, 0%)", "CFrame.Angles(0, yawOffset + math.pi, 0) -- [GD_FACE_FRONT]", 1)
+		if n > 0 then
+			camScr.Source = patched
+			print("[f17_gameplay 07b] Patched GridironShowcaseCamera yaw (+pi) so ShowcaseRig faces Cam_Home at runtime.")
+		end
+	end
 end
 
 local OutfitUtil = freshRequire(root:FindFirstChild("OutfitUtil"))
