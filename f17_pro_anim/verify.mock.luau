@@ -392,12 +392,14 @@ local function verify(builderDir, parkInstalled)
 	for _, alias in throws do assert(live.Resolve(alias) == "QBQuickSlant", alias) end
 	folder.OneHandCatch:SetAttribute("AssetId", 321)
 	live.Config.Overrides.Griddy = 654
-	live.Config.Overrides.JukeRight = 987
+	folder.JukeRight:SetAttribute("AssetId", 987)
 	folder.JukeLeft:SetAttribute("AssetId", "")
 	for _ = 1, 20 do
 		assert(live.Resolve("Catch") == "OneHandCatch")
 		assert(live.Resolve("TDCelebration") == "Griddy")
-		assert(live.Resolve("Juke", "Left") == "JukeRight")
+		assert(live.Resolve("Juke") == "JukeRight")
+		assert(live.Resolve("Juke", "Left") == "JukeLeft")
+		assert(live.Resolve("Juke", "Right") == "JukeRight")
 	end
 	assert(folder[live.Resolve("Defense")]:GetAttribute("Group") == "Defense")
 	print(("%s: 24 moves, R15 hierarchy, markers, rotation/loop continuity, aliases, assets and double install OK"):format(builderDir))

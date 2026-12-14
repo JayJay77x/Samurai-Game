@@ -112,16 +112,12 @@ end
 
 local publishedGroup = [==[
 -- BEGIN f17_pro published groups
-if not IS_STUDIO and list then
+if not IS_STUDIO and list and not direction then
 	local published = {}
 	for _, name in list do
 		if proHasAsset(name) then table.insert(published, name) end
 	end
 	if #published > 0 then
-		if target == "juke" and direction then
-			local preferred = if direction == "Left" then "JukeLeft" else "JukeRight"
-			if table.find(published, preferred) then return preferred end
-		end
 		return published[math.random(1, #published)]
 	end
 end
