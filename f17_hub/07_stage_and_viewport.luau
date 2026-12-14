@@ -22,13 +22,28 @@ local function rigFront(model: Model): Vector3
 end
 
 local function frameModel(clone: Model, cam: Camera, yawDeg: number, zoom: number, yShift: number)
-	local cf, sz = clone:GetBoundingBox()
+	local hrp = clone:FindFirstChild("HumanoidRootPart") or clone.PrimaryPart
+	local head = clone:FindFirstChild("Head")
+	local center: Vector3
+	local bodyH = 5.3
+	if hrp and hrp:IsA("BasePart") then
+		-- Prune detached accessory parts (e.g. DreadsFreeformLocs near origin) far from HRP in preview clone
+		for _, d in ipairs(clone:GetDescendants()) do
+			if d:IsA("BasePart") and (d.Position - hrp.Position).Magnitude > 6.5 then d:Destroy() end
+		end
+		center = hrp.Position
+		if head and head:IsA("BasePart") then
+			bodyH = math.clamp((head.Position.Y - hrp.Position.Y) * 3.4, 4.8, 7.2)
+		end
+	else
+		local cf, sz = clone:GetBoundingBox()
+		center = cf.Position; bodyH = math.clamp(sz.Y, 4.8, 7.2)
+	end
 	cam.FieldOfView = 36
-	local maxDim = math.max(sz.Y, sz.X * 1.15, sz.Z * 1.15, 5.2)
-	local dist = ((maxDim * 0.5) / math.tan(math.rad(18))) * zoom
+	local dist = ((bodyH * 0.56) / math.tan(math.rad(18))) * zoom
 	local dir = CFrame.Angles(0, math.rad(yawDeg), 0):VectorToWorldSpace(rigFront(clone))
-	local look = cf.Position + Vector3.new(0, sz.Y * (0.04 + yShift), 0)
-	cam.CFrame = CFrame.lookAt(look + dir * dist + Vector3.new(0, sz.Y * 0.06, 0), look)
+	local look = center + Vector3.new(0, bodyH * (0.04 + yShift), 0)
+	cam.CFrame = CFrame.lookAt(look + dir * dist + Vector3.new(0, bodyH * 0.06, 0), look)
 end
 
 function M.refreshViewport(vp: ViewportFrame, yawDeg: number?): Model?
@@ -54,15 +69,7 @@ function M.refreshViewport(vp: ViewportFrame, yawDeg: number?): Model?
 	return clone
 end
 
-function M.refreshPoseViewport(vp: ViewportFrame, yawDeg: number?, zoom: number?, yShift: number?): Model?
-	local clone = M.refreshViewport(vp, yawDeg)
-	if clone and vp.CurrentCamera then
-		frameModel(clone, vp.CurrentCamera, yawDeg or tonumber(vp:GetAttribute("PoseYaw")) or 0, zoom or tonumber(vp:GetAttribute("PoseZoom")) or 1.08, yShift or tonumber(vp:GetAttribute("PoseY")) or 0.06)
-	end
-	return clone
-end
-
-function M.refreshAll(pVp: ViewportFrame, sVp: ViewportFrame, pYaw: number, sYaw: number, _grid: Frame?)
+function M.refreshAll(pVp: ViewportFrame, sVp: ViewportFrame, pYaw: number, sYaw: number)
 	M.refreshViewport(pVp, pYaw); M.refreshViewport(sVp, sYaw)
 end
 
@@ -95,23 +102,17 @@ end
 local function computeStageCFrame(): CFrame?
 	local stage = workspace:FindFirstChild("GridironShowcaseStage")
 	if not stage then return nil end
-	local markers = stage:FindFirstChild("CameraMarkers")
-	local camPart: Instance? = nil
-	if markers then
-		camPart = markers:FindFirstChild("Cam_Home") or markers:FindFirstChild("CameraPart") or markers:FindFirstChild("Home") or markers:FindFirstChildOfClass("BasePart")
-	end
-	if not camPart then
-		camPart = stage:FindFirstChild("Cam_Home", true) or stage:FindFirstChild("CameraPart", true) or stage:FindFirstChild("ShowcaseCamera", true) or stage:FindFirstChild("CamAnchor", true)
-	end
-	if camPart and camPart:IsA("BasePart") then return camPart.CFrame end
+	local mk = stage:FindFirstChild("CameraMarkers")
+	local cp: Instance? = mk and (mk:FindFirstChild("Cam_Home") or mk:FindFirstChild("CameraPart") or mk:FindFirstChild("Home") or mk:FindFirstChildOfClass("BasePart"))
+		or stage:FindFirstChild("Cam_Home", true) or stage:FindFirstChild("CameraPart", true) or stage:FindFirstChild("ShowcaseCamera", true)
+	if cp and cp:IsA("BasePart") then return cp.CFrame end
 	local rig = findStageRig(stage)
 	if not rig then return nil end
-	local cf, sz = rig:GetBoundingBox()
+	local hrp = rig:FindFirstChild("HumanoidRootPart") or rig.PrimaryPart
+	local pos = (hrp and hrp:IsA("BasePart")) and hrp.Position or rig:GetPivot().Position
 	local f = rigFront(rig)
-	local right = f:Cross(Vector3.yAxis).Unit
-	local look = cf.Position - right * 2.2 + Vector3.new(0, sz.Y * 0.08, 0)
-	local eye = cf.Position + f * math.max(sz.Y * 1.95, 11.5) - right * 2.4 + Vector3.new(0, sz.Y * 0.22, 0)
-	return CFrame.lookAt(eye, look)
+	local rt = f:Cross(Vector3.yAxis).Unit
+	return CFrame.lookAt(pos + f * 11.5 - rt * 2.4 + Vector3.new(0, 1.2, 0), pos - rt * 2.2 + Vector3.new(0, 0.4, 0))
 end
 
 function M.setShowcaseCamera(active: boolean)
@@ -125,10 +126,15 @@ function M.setShowcaseCamera(active: boolean)
 		if hum then cam.CameraSubject = hum end
 		return
 	end
+	local streamed = false
 	local function apply()
 		local c = workspace.CurrentCamera
 		local target = computeStageCFrame()
 		if c and target then
+			if not streamed and workspace.StreamingEnabled and Players.LocalPlayer then
+				streamed = true
+				task.spawn(pcall, Players.LocalPlayer.RequestStreamAroundAsync, Players.LocalPlayer, target.Position)
+			end
 			c.CameraType = Enum.CameraType.Scriptable; c.FieldOfView = 42; c.CFrame = target
 		end
 	end
