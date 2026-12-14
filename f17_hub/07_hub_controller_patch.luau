@@ -1,6 +1,6 @@
 -- f17_hub/07_hub_controller_patch.luau
 -- Idempotent patch on top of f16: wires full-screen inverse scaling + CoreGui safe inset,
--- live 3D Hub card pose refresh, card hover highlights, and the new-player MYPLAYER build gate.
+-- live 3D Hub card pose refresh, card hover highlights, and server-authoritative build gate.
 
 local StarterGui = game:GetService("StarterGui")
 local gui = StarterGui:WaitForChild("GridironUI")
@@ -31,7 +31,7 @@ local pChip, backB = w(w(hdr, "RightCluster"), "ProfileChip"), w(bot, "BackBtn")
 local grid, ac = w(hubV, "CardGrid") :: Frame, w(hubV, "ActiveBuildCard") :: Frame
 
 local open, pYaw, sYaw = true, 0, 0
-local hasBuild = (plr:GetAttribute("HasGridironBuild") == true)
+local function hasBuild(): boolean return plr:GetAttribute("HasGridironBuild") == true end
 
 local function toast(msg: string, hex: string?)
 	local t = Instance.new("TextLabel")
@@ -41,6 +41,8 @@ local function toast(msg: string, hex: string?)
 	local st = Instance.new("UIStroke", t); st.Color = Color3.fromHex(hex or "#FACC15"); st.Thickness = 1.3
 	task.delay(2.8, function() if t.Parent then t:Destroy() end end)
 end
+
+local function gateMsg() toast("Create a build in MYPLAYER first to play!", "#FACC15") end
 
 local function fit() Stage.fitViewport(root, sc, hdr, hDiv, nav, views, grid, ac) end
 fit()
@@ -67,10 +69,7 @@ local sVp = w(w(stoV, "PreviewCard"), "StoreViewport") :: ViewportFrame
 local function refVps() Stage.refreshAll(pVp, sVp, pYaw, sYaw, grid) end
 
 local function tab(id: string)
-	if id == "PLAY" and not hasBuild then
-		toast("Create a build in MYPLAYER first to play!", "#FACC15")
-		id = "MYPLAYER"
-	end
+	if id == "PLAY" and not hasBuild() then gateMsg(); id = "MYPLAYER" end
 	for k, m in pairs(TABS) do
 		m.v.Visible = (k == id)
 		local b = nav:FindFirstChild("Tab_" .. k)
@@ -88,6 +87,7 @@ local function tab(id: string)
 end
 
 local function setOpen(v: boolean)
+	if not v and not hasBuild() then gateMsg(); v = true; tab("MYPLAYER") end
 	open = v; root.Visible = v; pHud.Visible = not v
 	for _, n in ipairs({ "StageVignette", "TopShade", "BottomShade" }) do
 		local f = gui:FindFirstChild(n)
@@ -96,6 +96,10 @@ local function setOpen(v: boolean)
 	Stage.setShowcaseCamera(v)
 	if v then refVps() end
 end
+
+plr:GetAttributeChangedSignal("HasGridironBuild"):Connect(function()
+	if hasBuild() then toast("Build confirmed — Play unlocked!", "#22C55E") end
+end)
 
 for k in pairs(TABS) do
 	local b = nav:FindFirstChild("Tab_" .. k)
@@ -106,14 +110,13 @@ backB.MouseButton1Click:Connect(function() tab("HOME") end)
 
 Stage.bindCardHovers(grid)
 
-;(w(grid, "PlayNowCard") :: TextButton).MouseButton1Click:Connect(function() tab("PLAY") end)
+for n, t in pairs({ PlayNowCard = "PLAY", MyPlayerCard = "MYPLAYER", StoreCard = "STORE", SeasonPassCard = "SEASON" }) do
+	;(w(grid, n) :: TextButton).MouseButton1Click:Connect(function() tab(t) end)
+end
 ;(w(w(grid, "PlayNowCard"), "ActionBtn") :: TextButton).MouseButton1Click:Connect(function()
-	if not hasBuild then tab("PLAY"); return end
+	if not hasBuild() then tab("PLAY"); return end
 	Remotes.playNow("Park"); setOpen(false); toast("Entering Gridiron Park — press M for Hub.", "#22C55E")
 end)
-;(w(grid, "MyPlayerCard") :: TextButton).MouseButton1Click:Connect(function() tab("MYPLAYER") end)
-;(w(grid, "StoreCard") :: TextButton).MouseButton1Click:Connect(function() tab("STORE") end)
-;(w(grid, "SeasonPassCard") :: TextButton).MouseButton1Click:Connect(function() tab("SEASON") end)
 ;(w(ac, "SwitchBtn") :: TextButton).MouseButton1Click:Connect(function() tab("MYPLAYER") end)
 
 Stage.bindDragOrbit(pVp, function(d) pYaw += d; Stage.refreshViewport(pVp, pYaw) end)
@@ -129,8 +132,7 @@ Creator.mount(creV, function(b)
 	;(w(ac, "BuildMeta") :: TextLabel).Text = string.format("%s · %d'%d\" · %d lbs", b.pos, math.floor(b.height / 12), b.height % 12, b.weight)
 end, function(sv)
 	if sv then
-		hasBuild = true; plr:SetAttribute("HasGridironBuild", true)
-		toast("Saved " .. sv.pos .. " " .. sv.style .. " (" .. tostring(sv.ovr) .. " OVR) — Ready to Play!", "#22C55E")
+		toast(hasBuild() and ("Saved " .. sv.pos .. " " .. sv.style .. " — Ready to Play!") or "Build submitted — waiting for server confirmation.", hasBuild() and "#22C55E" or "#FACC15")
 	end
 	tab("HOME")
 end)
@@ -147,4 +149,4 @@ setOpen(true); tab("HOME")
 ]=]
 
 local ctrl = Instance.new("LocalScript"); ctrl.Name = "GridironUIController"; ctrl.Source = src; ctrl.Parent = gui
-print("[f17_hub 07] Patched GridironUIController (full-screen, CoreGui inset, 3D cards, build gate).")
+print("[f17_hub 07] Patched GridironUIController (server-authoritative build gate, M-bypass blocked).")
