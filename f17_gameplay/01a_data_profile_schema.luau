@@ -29,7 +29,7 @@ function T.ToColor3(v, fb)
 	return (type(v) == "table" and type(v[1]) == "number") and Color3.fromRGB(ci(v[1], 0, 255), ci(v[2] or 0, 0, 255), ci(v[3] or 0, 0, 255)) or fb
 end
 function T.DefaultAppearance()
-	return { SkinTone = { 198, 146, 110 }, Hair = "DreadsFreeformLocs", HairColor = { 24, 20, 18 }, FacialHair = "None", FacialHairColor = { 24, 20, 18 }, EquippedOutfit = "GDStarterWhite", EquippedGear = table.clone(GEAR_SLOTS) }
+	return { SkinTone = { 198, 146, 110 }, Hair = "", HairColor = { 24, 20, 18 }, FacialHair = "None", FacialHairColor = { 24, 20, 18 }, EquippedOutfit = "GDStarterWhite", EquippedGear = table.clone(GEAR_SLOTS) }
 end
 
 function T.Get(playerName)
