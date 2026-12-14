@@ -25,9 +25,10 @@ end
 function Lobby:status(userId)
 	local party, invites = self.party:snapshot(userId)
 	local state = self.states[userId]
+	local phase = if state then state.phase else "Idle"
 	local ticket = self.byUser[userId]
 	return {
-		phase = if state then state.phase else "Idle",
+		phase = phase, state = phase, inQueue = phase == "JoiningQueue" or phase == "Queued",
 		match = if state then state.match else nil,
 		party = party, invites = invites, localMode = self.queue.solo,
 		queue = if ticket then {
@@ -92,11 +93,9 @@ function Lobby:join(userId, mode, variant)
 		end
 	end
 	local now = self.now()
-	local buckets = route.defaults.Buckets
-	local first = if self.queue.solo then 1 else userId % buckets + 1
 	local ticket = {
 		token = self.id(), users = users, leaderId = userId, partyId = if party then party.id else nil,
-		route = self.queue:route(mode, variant, first), queuedAt = now,
+		route = route, queuedAt = now,
 		expiresAt = now + route.defaults.QueueTTL, phase = "Joining",
 	}
 	self.tickets[ticket.token] = ticket
@@ -105,8 +104,8 @@ function Lobby:join(userId, mode, variant)
 	end
 	self:stateTicket(ticket, "JoiningQueue")
 	local ok, errorCode
-	for offset = 0, math.min(buckets, 3) - 1 do
-		ticket.route = self.queue:route(mode, variant, (first - 1 + offset) % buckets + 1)
+	for bucket = 1, route.defaults.Buckets do
+		ticket.route = self.queue:route(mode, variant, bucket)
 		ok, errorCode = self.queue:enqueue(ticket)
 		if errorCode ~= "QueueFull" or ticket.cancelRequested then
 			break

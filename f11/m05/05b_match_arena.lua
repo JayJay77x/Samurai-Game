@@ -3,7 +3,7 @@ if game.PlaceId ~= 113912396823399 or game:GetService("RunService"):IsRunning() 
 local storage = game:GetService("ServerStorage")
 local name = "GridironQA_MatchArenaV3"
 local source = [==[
--- GridironQA: physical football and end-zone detection v3
+-- GridironQA: physical football and end-zone detection v3.1
 local world = game:GetService("Workspace")
 local Arena = {}
 local up = Vector3.new(0, 1, 0)
@@ -26,7 +26,6 @@ function Arena.open(folder, root, mode)
 		if obj:IsA("BasePart") then
 			local side = if obj.Name == "EndZone_Home" then "Home" elseif obj.Name == "EndZone_Away" then "Away" else nil
 			if side then
-				zones[obj] = side
 				local group = groups[obj.Parent]
 				if not group then group = {}; groups[obj.Parent] = group end
 				group[side] = obj
@@ -54,7 +53,7 @@ function Arena.open(folder, root, mode)
 			local d = (root.Position - center).Magnitude
 			if line.Magnitude >= 10 and d <= distance + 3 then
 				distance = d
-				chosen = { center = center, axis = line.Unit, half = line.Magnitude / 2, away = group.Away }
+				chosen = { center = center, axis = line.Unit, half = line.Magnitude / 2, home = group.Home, away = group.Away }
 			end
 		end
 	end
@@ -67,7 +66,9 @@ function Arena.open(folder, root, mode)
 	local center, axis, half = chosen.center, horizontal(chosen.axis).Unit, chosen.half
 	local lateral = Vector3.new(-axis.Z, 0, axis.X)
 	local function at(x, y, z) return center + axis * x + up * y + lateral * z end
-	if not chosen.away then
+	if chosen.away then
+		zones[chosen.home], zones[chosen.away] = "Home", "Away"
+	else
 		for _, side in { -1, 1 } do
 			local team = if side == -1 then "Home" else "Away"
 			local zone = part(folder, "EndZone_" .. team, at(side * half, 0.1, 0), Vector3.new(5, 0.2, 20),
@@ -134,10 +135,13 @@ function Arena.open(folder, root, mode)
 		end
 		return nil
 	end
-	local goal = if chosen.away then chosen.away.Position + up * 2.5 else at(half, 2.5, 0)
 	local speed = math.max(14, half / 9)
-	local function advance(carrier, dt)
+	local function advance(carrier, home, dt)
+		local side = if home then 1 else -1
+		local endZone = if home then chosen.away else chosen.home
+		local goal = if endZone then endZone.Position + up * 2.5 else at(side * half, 2.5, 0)
 		for _, bot in bots do
+			if bot.Part.Parent ~= folder then continue end
 			local aim = if bot.Part == carrier then goal else carrier.Position
 			local offset = aim - bot.Part.Position
 			local pace = speed * (if bot.Home then 1 else 0.65)
@@ -147,25 +151,47 @@ function Arena.open(folder, root, mode)
 		end
 		move(carrier.Position + up * 1.4)
 	end
-	local function launch(destination)
-		physical.Anchored = false
-		pcall(function() physical:SetNetworkOwner(nil) end)
-		physical.AssemblyLinearVelocity = (destination - physical.Position) / 1.1 + up * 20
+	local function flight(origin, target, receiver)
+		if not receiver or receiver.Parent ~= folder then return nil end
+		local destination = if typeof(target) == "Vector3" then target else receiver.Position + up
+		if not ((destination - origin).Magnitude < 130) then return nil end
+		local progress = 0
+		return function(dt)
+			while dt > 0 and progress < 1 do
+				local step = math.min(dt, 0.05)
+				dt -= step
+				progress = math.min(1, progress + step / 1.1)
+				local pos = origin:Lerp(destination, progress) + up * (32 * progress * (1 - progress))
+				move(pos)
+				local closest, distance = nil, 4
+				for _, bot in bots do
+					if bot.Part.Parent ~= folder then continue end
+					local gap = (pos - (bot.Part.Position + up)).Magnitude
+					if gap <= distance then closest, distance = bot, gap end
+				end
+				if closest then return true, closest end
+			end
+			return progress == 1
+		end
 	end
 	return {
-		Kickoff = kickoff, Release = release, Move = move, ZoneAt = zoneAt, Zones = zones, Bots = bots,
-		Spawn = spawn, Advance = advance, Launch = launch,
+		Kickoff = kickoff, Release = release, Move = move, ZoneAt = zoneAt, Bots = bots,
+		Spawn = spawn, Advance = advance, Flight = flight,
 	}
 end
 
 return Arena
 ]==]
-local existing = storage:FindFirstChild(name)
-if existing then
-	if not existing:IsA("ModuleScript") or existing.Source ~= source then warn(prefix .. "Arena path occupied.")
-	else print(prefix .. "Already installed.") end
-	return
+local module = storage:FindFirstChild(name)
+if module then
+	local header = module:IsA("ModuleScript") and module.Source:match("^[^\n]+")
+	if header == source:match("^[^\n]+") then return end
+	if header ~= "-- GridironQA: physical football and end-zone detection v3" then
+		warn(prefix .. "Arena path occupied.")
+		return
+	end
+else
+	module = Instance.new("ModuleScript")
 end
-local module = Instance.new("ModuleScript")
 module.Name, module.Source, module.Parent = name, source, storage
 print(prefix .. "Physical ball and end-zone detection ready.")

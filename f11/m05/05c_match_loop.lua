@@ -1,9 +1,8 @@
 local prefix = "[GridironFix][05c] "
 if game.PlaceId ~= 113912396823399 or game:GetService("RunService"):IsRunning() then return end
 local storage = game:GetService("ServerStorage")
-local name = "GridironQA_SoloRuntimeV2"
 local source = [==[
--- GridironQA: six-stage solo runtime v3
+-- GridironQA: six-stage solo runtime v3.1
 local run = game:GetService("RunService")
 local world = game:GetService("Workspace")
 local players = game:GetService("Players")
@@ -47,11 +46,11 @@ function Runtime.start(player, mode, options, publish, module)
 	}
 	local folder = Instance.new("Folder")
 	folder.Name = "GridironQA_Practice"
-	local arena, moved, physical, touchSide
+	local arena, moved, physical
 	local connections = {}
 	local pivot = character:GetPivot()
 	local phaseTime, liveTime = 0, 0
-	local carrier, receiver, flight
+	local carrier, home, receiver, flight
 	active = state
 	local function send(phase)
 		local changed = phase ~= nil and phase ~= state.Phase
@@ -76,20 +75,18 @@ function Runtime.start(player, mode, options, publish, module)
 		if reward and player.Parent == players then Protocol.reward(player, state, module) end
 		active = nil
 	end
-	local function carry(part, name)
-		carrier, flight = part, nil
-		physical.Anchored = true
-		state.IsCarrying, state.BallCarrier = true, name
-		arena.Move(part.Position + up * 1.4)
+	local function carry(part, isHome)
+		carrier, home, flight = part, isHome, nil
+		state.IsCarrying = part ~= nil
+		state.BallCarrier = if part == root then player.Name elseif part then part.Name else nil
+		if part then arena.Move(part.Position + up * 1.4) end
 	end
 	local function pass(target)
-		local origin = physical.Position
-		local aimed = typeof(target) == "Vector3" and (target - origin).Magnitude < 130
-		local destination = if aimed then target else receiver.Position + up
-		flight = { Origin = origin, Target = destination, Time = 0 }
-		carrier = nil
-		state.Passed, state.IsCarrying, state.BallCarrier = true, false, nil
-		arena.Launch(destination)
+		local advance = arena.Flight(physical.Position, target, receiver)
+		if not advance then return false end
+		carry(nil)
+		flight = advance
+		state.Passed, state.PassComplete = true, false
 		send()
 		return true
 	end
@@ -110,9 +107,6 @@ function Runtime.start(player, mode, options, publish, module)
 			state.Countdown = math.max(0, countdown - phaseTime)
 			if state.Countdown == 0 then
 				state.Football, physical = arena.Kickoff()
-				table.insert(connections, physical.Touched:Connect(function(hit)
-					if state.Phase == "Live" and arena.Zones[hit] then touchSide = arena.Zones[hit] end
-				end))
 				send("Kickoff")
 			else send() end
 		elseif phase == "Kickoff" then
@@ -120,29 +114,26 @@ function Runtime.start(player, mode, options, publish, module)
 		elseif phase == "Snap" then
 			if phaseTime >= snap or (state.Snapped and phaseTime >= math.min(snap, 0.35)) then
 				state.Snapped = true
-				carry(root, player.Name)
+				carry(root, true)
 				send("Live")
 			end
 		elseif phase == "Live" then
 			liveTime += dt
 			state.Clock = math.max(0, duration - liveTime)
 			state.TimeRemaining = state.Clock
-			local zone = touchSide or arena.ZoneAt(physical.Position) or (carrier and arena.ZoneAt(carrier.Position))
-			if zone then return touchdown(zone) end
+			if carrier and carrier ~= root and carrier.Parent ~= folder then carry(nil) end
+			local goal = if home then "Away" else "Home"
+			if carrier and arena.ZoneAt(carrier.Position) == goal then return touchdown(goal) end
 			if state.Clock == 0 then return done("TimeExpired", true) end
 			if flight then
-				flight.Time += dt
-				local t = math.min(1, flight.Time / 1.1)
-				local pos = flight.Origin:Lerp(flight.Target, t) + up * (8 * 4 * t * (1 - t))
-				arena.Move(pos)
-				if t == 1 then
-					state.PassComplete = true
-					receiver.Position = pos
-					carry(receiver, receiver.Name)
+				local landed, catcher = flight(dt)
+				if landed then
+					state.PassComplete = catcher ~= nil and catcher.Home
+					if catcher then carry(catcher.Part, catcher.Home) else carry(root, true) end
 				end
 			elseif carrier then
-				arena.Advance(carrier, dt)
-				if not state.Passed and liveTime >= 2.5 then return pass() end
+				arena.Advance(carrier, home, dt)
+				if not state.Passed and liveTime >= 2.5 and pass() then return end
 			end
 			send()
 		elseif phase == "Touchdown" and phaseTime >= celebration then
@@ -161,15 +152,20 @@ function Runtime.start(player, mode, options, publish, module)
 			if (action == "snap" or action == "snapball") and state.Phase == "Snap" then
 				state.Snapped = true
 				return true
-			elseif state.Phase == "Live" then
+			elseif state.Phase == "Live" and player.Character == character and root.Parent and humanoid.Health > 0 then
 				if (action == "pass" or action == "throw" or action == "passball" or action == "throwball")
 					and carrier == root then return pass(target) end
-				if (action == "carry" or action == "carryball") and not flight
+				if action == "tackle" and carrier and not home and carrier.Parent == folder
+					and (carrier.Position - root.Position).Magnitude <= 5 then
+					carry(nil)
+				elseif (action == "carry" or action == "carryball") and not carrier and not flight
 					and (physical.Position - root.Position).Magnitude < 10 then
-					carry(root, player.Name)
-					send()
-					return true
+					carry(root, true)
+				else
+					return false
 				end
+				send()
+				return true
 			end
 			return false
 		end
@@ -196,13 +192,13 @@ end
 
 return Runtime
 ]==]
-local module = storage:FindFirstChild(name)
+local module = storage:FindFirstChild("GridironQA_SoloRuntimeV2")
 if not module or not module:IsA("ModuleScript") or not storage:FindFirstChild("GridironQA_MatchArenaV3")
 	or not storage:FindFirstChild("GridironQA_MatchProtocolV3") then warn(prefix .. "Apply 04a, 05a and 05b first."); return end
-if module.Source == source then print(prefix .. "Already upgraded."); return end
-if not module.Source:find("-- GridironQA: scored solo runtime v2", 1, true) then
-	warn(prefix .. "Runtime source differs.")
-	return
+local header = module.Source:match("^%-%- GridironQA: ([^\n]+)")
+if header == "six-stage solo runtime v3.1" then return end
+if header ~= "scored solo runtime v2" and header ~= "six-stage solo runtime v3" then
+	warn(prefix .. "Unknown runtime."); return
 end
 module.Source = source
 print(prefix .. "Run 05d.")
