@@ -1,4 +1,4 @@
--- f17_gameplay/01c_data_manager_core.luau (<8KB): DataSystems.DataManager.
+-- 01c: DataSystems.DataManager
 local ds = game:GetService("ServerScriptService"):WaitForChild("DataSystems")
 local old = ds:FindFirstChild("DataManager"); if old then old:Destroy() end
 local mod = Instance.new("ModuleScript"); mod.Name = "DataManager"
@@ -7,7 +7,7 @@ local DSS, Pl, RS, Run, SS = game:GetService("DataStoreService"), game:GetServic
 local PT, PS = require(script.Parent:WaitForChild("ProfileTemplate")), require(script.Parent:WaitForChild("ProfileSync"))
 
 local DM, LOG, clk, tw = {}, "[GRIDIRON.DataManager] ", os.clock, task.wait
-local store, init, isS = nil, false, Run:IsStudio()
+local store, init, isS, busy = nil, false, Run:IsStudio(), 0
 local sess, loading, seen = {}, {}, {}
 
 local function fire(n, pl, p) local r = RS:FindFirstChild(n); if r and r:IsA("RemoteEvent") then r:FireClient(pl, p) end end
@@ -63,9 +63,10 @@ function DM.MarkDirty(pl) local s = sess[pl.UserId]; if s then dirty(pl, s) end 
 
 local function saveS(s, why)
 	if not s.profile or not store then return false end
-	if s.loadFailed then warn(LOG .. "Skip save " .. s.name .. " (loadFailed)"); return false end
-	local rev = s.rev or 0; s.profile.LastSaved = os.time()
-	local ok = retry("SaveAsync " .. s.name .. " (" .. tostring(why) .. ")", 3, function() store:SetAsync(s.key, s.profile) end)
+	if s.loadFailed then warn(LOG .. "Skip " .. s.name); return false end
+	local rev = s.rev or 0; s.profile.LastSaved = os.time(); busy += 1
+	local ok = retry("Save " .. s.name .. " " .. tostring(why), 3, function() store:SetAsync(s.key, s.profile) end)
+	busy -= 1
 	if ok then if (s.rev or 0) == rev then s.dirty = false end; s.lastSave = clk() end
 	return ok
 end
@@ -138,11 +139,11 @@ function DM.Init()
 	Pl.PlayerAdded:Connect(loadPlayer); Pl.PlayerRemoving:Connect(onRem)
 	for _, p in ipairs(Pl:GetPlayers()) do task.spawn(loadPlayer, p) end
 	task.spawn(function() while true do tw(120); for _, s in pairs(sess) do if s.dirty and not s.loadFailed then task.spawn(saveS, s, "autosave") end end end end)
-	game:BindToClose(function() if isS then return end; for _, s in pairs(sess) do if s.dirty and not s.loadFailed then saveS(s, "shutdown") end end end)
+	game:BindToClose(function() if isS then return end; for _, s in pairs(sess) do if s.dirty and not s.loadFailed then saveS(s, "shutdown") end end; local d = clk() + 25; while busy > 0 and clk() < d do tw(0.05) end end)
 	print(LOG .. "Init (" .. sn .. ")")
 end
 
 return DM
 ]=]
 mod.Parent = ds
-print("[f17_gameplay 01c] Upgraded DataSystems.DataManager.")
+print("[01c] DataManager ready")
