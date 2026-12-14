@@ -240,6 +240,66 @@ local proxy = make("Part", "Football")
 proxy.CFrame = CFrame.identity
 assert(geometry.SkinBall("GD_Ball_Championship", proxy) and proxy.Transparency == 1)
 bounded(proxy:FindFirstChild("GridironPBRBall"), Vector3.new(0.95, 0.65, 1.45))
+
+local function mockArenaPart(class)
+	assert(class == "Part")
+	local frame, visuals = CFrame.identity, {}
+	return setmetatable({
+		IsA = function(_, name) return name == "BasePart" end,
+		SetAttribute = function() end,
+		FindFirstChild = function(_, name) return visuals[name] end,
+		Destroy = function(self) self.Parent = nil end,
+	}, {
+		__index = function(_, key)
+			if key == "Position" then return frame.Position end
+			if key == "CFrame" then return frame end
+			if key == "Visuals" then return visuals end
+		end,
+		__newindex = function(part, key, value)
+			if key == "Position" then
+				frame = CFrame.new(value) * frame.Rotation
+			elseif key == "CFrame" then
+				for _, mesh in visuals do mesh.CFrame = value * frame:ToObjectSpace(mesh.CFrame) end
+				frame = value
+			else
+				rawset(part, key, value)
+			end
+		end,
+	})
+end
+local matchModel = {}
+local matchUser = { GetAttribute = function(_, key) if key == "EquippedBall" then return "GD_Ball_NightPark" end end }
+local arenaEnv = table.clone(env)
+arenaEnv.Instance = { new = mockArenaPart }
+arenaEnv.game = { GetService = function(_, name)
+	if name == "Workspace" then return { GetDescendants = function() return {} end } end
+	if name == "Players" then return { GetPlayerFromCharacter = function(_, model)
+		assert(model == matchModel)
+		return matchUser
+	end } end
+	return env.game:GetService(name)
+end }
+arenaEnv.require = function(module)
+	assert(module.Name == "GearGeometry")
+	return { SkinBall = function(id, physical)
+		assert(id == "GD_Ball_NightPark")
+		physical.Visuals.GridironPBRBall = { CFrame = physical.CFrame * CFrame.new(0.3, 0, 0.2) }
+		physical.Transparency = 1
+		return true
+	end }
+end
+local arena = compile(storage:FindFirstChild("GridironQA_MatchArenaV3").Source, "QA movement fixture", arenaEnv)()
+local match = arena.open({}, { Parent = matchModel }, "2v2")
+local _, physical = match.Kickoff()
+local visual = assert(physical:FindFirstChild("GridironPBRBall"))
+local offset = visual.CFrame.Position - physical.Position
+for _, destination in { Vector3.new(12, 250, 5), Vector3.new(20, 257, -3) } do
+	match.Move(destination)
+	assert((physical.Position - destination).Magnitude < 0.001)
+	assert((visual.CFrame.Position - destination - offset).Magnitude < 0.001, "Ball skin stayed behind its match proxy")
+end
+print("QA kickoff skin follows the proxy through carry and pass movement")
+
 local view = env.require(mods:FindFirstChild("GearView"))
 assert(view.CanPreview("Hair", "Short Waves") and view.CanPreview("Face", "GD_Face_Smile"))
 local camera = make("Camera", "Camera")

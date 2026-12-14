@@ -24,6 +24,14 @@ local cosmetics = game:GetService("ReplicatedStorage"):WaitForChild("GridironCos
 local Geometry = require(cosmetics:WaitForChild("GearGeometry"))
 ]=])
 
+local movement = "\t\telse\n\t\t\tphysical.Position = pos\n\t\tend"
+replace(movement, [=[
+		elseif owned and physical:FindFirstChild("GridironPBRBall") then
+			physical.CFrame += pos - physical.Position
+		else
+			physical.Position = pos
+		end]=])
+
 local kickoff = "local function kickoff()"
 replace(kickoff, kickoff .. [=[
 
@@ -44,4 +52,4 @@ replace(kickoff, kickoff .. [=[
 ]=])
 
 module.Source = source
-print("[f17 gear] Extended QA match kickoff with equipped ball skins")
+print("[f17 gear] Extended QA match kickoff and movement with equipped ball skins")
