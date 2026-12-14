@@ -1,4 +1,4 @@
--- Gridiron VFX 1/6: install and apply the football finish (Studio Edit mode).
+-- Gridiron VFX: install and apply the football finish (Studio Edit mode).
 if game:GetService("RunService"):IsRunning() then return end
 local shared = game:GetService("ReplicatedStorage")
 local folder = shared:FindFirstChild("GridironVFX")

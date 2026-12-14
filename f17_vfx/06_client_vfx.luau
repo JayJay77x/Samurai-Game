@@ -1,4 +1,4 @@
--- Gridiron VFX 6/6: connect presentation to match cues (Studio Edit mode).
+-- Gridiron VFX: connect presentation to match cues (Studio Edit mode).
 if game:GetService("RunService"):IsRunning() then return end
 local starter = game:GetService("StarterPlayer"):FindFirstChildOfClass("StarterPlayerScripts")
 assert(starter, "StarterPlayerScripts is missing")
@@ -11,6 +11,7 @@ local Ball = require(folder:WaitForChild("FootballFinish"))
 local Fx = require(folder:WaitForChild("ParticleProfiles"))
 local Motion = require(folder:WaitForChild("MotionFX"))
 local Score = require(folder:WaitForChild("TouchdownFX"))
+local Styles = require(folder:WaitForChild("StyleProfiles"))
 local aliases = {
 	sprint = "cleat", sprintstart = "cleat", cut = "cleat", cutleft = "cleat", cutright = "cleat",
 	juke = "cleat", jukeleft = "cleat", jukeright = "cleat", leftjuke = "cleat", rightjuke = "cleat",
@@ -19,23 +20,22 @@ local aliases = {
 	contestedcatch = "catch", highpointsnag = "catch", jumpball = "catch",
 	hitstick = "impact", hitsticktackle = "impact",
 	touchdown = "td", td = "td",
+	pass = "pass", passball = "pass", qbthrow = "pass", qbpass = "pass", throw = "pass", throwball = "pass",
 }
 local function norm(s) return s:lower():gsub("[^%w]", "") end
 local function canonical(value)
 	return if type(value) == "string" then aliases[norm(value)] else nil
 end
-local function target(value)
+local function target(value, data)
 	if typeof(value) == "Instance" then
-		if value:IsA("Player") then return value.Character end
-		if value:IsA("Model") then return value end
+		if value:IsA("Player") then data.player = data.player or value
+		elseif value:IsA("Model") then data.actor = data.actor or value end
 	elseif type(value) == "number" then
-		local player = Players:GetPlayerByUserId(value)
-		return player and player.Character
+		data.player = data.player or Players:GetPlayerByUserId(value)
 	elseif type(value) == "string" then
 		local player = Players:FindFirstChild(value)
-		return player and player:IsA("Player") and player.Character or nil
+		if player and player:IsA("Player") then data.player = data.player or player end
 	end
-	return nil
 end
 local function vector(v)
 	return typeof(v) == "Vector3" and v.Magnitude < 1e6
@@ -46,7 +46,8 @@ local function decode(...)
 		if depth >= 3 then return end
 		if type(value) == "table" then
 			data.kind = data.kind or canonical(value.Action or value.action or value.Move or value.Type)
-			data.actor = data.actor or target(value.Character or value.Player or value.UserId or value.Target)
+			target(value.Player or value.UserId or value.Thrower or value.Scorer or value.Receiver or value.Tackler, data)
+			target(value.Character or value.Target, data)
 			data.team = data.team or value.Team or value.TouchdownTeam
 			data.hand = data.hand or value.Hand
 			read(false, value.Position or value.position, depth + 1)
@@ -54,22 +55,29 @@ local function decode(...)
 		elseif vector(value) then
 			data.pos = data.pos or value
 		elseif typeof(value) == "Instance" then
-			data.actor = data.actor or target(value)
+			target(value, data)
 			if not data.pos and value:IsA("BasePart") then data.pos = value.Position end
 		elseif type(value) == "string" then
 			local name = norm(value)
 			data.kind = data.kind or aliases[name]
 			if name == "home" or name == "away" then data.team = data.team or value
-			elseif allowName and not aliases[name] then data.actor = data.actor or target(value) end
+			elseif allowName and not aliases[name] then target(value, data) end
 		end
 	end
 	for index = 1, select("#", ...) do read(true, select(index, ...), 0) end
+	data.actor = data.actor or (data.player and data.player.Character)
 	return data
 end
 local last = {}
+local function profile(data)
+	if data.player then return Styles.forPlayer(data.player) end
+	if data.actor then return Styles.forCharacter(data.actor) end
+	return Styles.forPlayer(if data.kind == "impact" then Styles.solo() else Styles.carrier())
+end
 local function dispatch(data)
 	local kind, actor, camera = data.kind, data.actor, workspace.CurrentCamera
 	if not kind or not camera then return end
+	if kind == "pass" then Motion.pass(profile(data)); return end
 	local root = Motion.root(actor)
 	if kind == "cleat" then
 		actor = actor or Players.LocalPlayer.Character
@@ -91,20 +99,21 @@ local function dispatch(data)
 	local now, recent = os.clock(), last[kind]
 	if recent and now - recent.time < (if kind == "td" then 1.4 else 0.18)
 		and (kind == "td" or (pos - recent.pos).Magnitude < 8) then return end
+	local style = profile(data)
 	if kind == "td" then
-		pos = Score.play(pos, data.team, actor, camera)
+		pos = Score.play(pos, data.team, actor, camera, style)
 		if not pos then return end
 	elseif kind == "impact" then
 		local hit, turf = Motion.ground(pos + Vector3.yAxis * 2, 10, actor)
-		Fx.impact(if hit then hit.Position else pos, if hit then hit.Normal else Vector3.yAxis, turf)
+		Fx.impact(if hit then hit.Position else pos, if hit then hit.Normal else Vector3.yAxis, turf, style)
 	else
-		Fx.catch(pos)
+		Fx.catch(pos, style)
 	end
 	last[kind] = {time = now, pos = pos}
 end
 
 Cue.OnClientEvent:Connect(function(...) dispatch(decode(...)) end)
-local function touchdown(team) dispatch({kind = "td", team = team}) end
+local function touchdown(...) dispatch(decode("Touchdown", ...)) end
 local hooked = setmetatable({}, {__mode = "k"})
 local function watch(item)
 	if hooked[item] or item == Cue or not (item:IsA("RemoteEvent") or item:IsA("UnreliableRemoteEvent")) then return end

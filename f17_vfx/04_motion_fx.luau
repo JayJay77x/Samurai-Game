@@ -1,4 +1,4 @@
--- Gridiron VFX 4/6: install cleat contact and spiral flight sampling (Studio Edit mode).
+-- Gridiron VFX: install cleat contact and spiral flight sampling (Studio Edit mode).
 if game:GetService("RunService"):IsRunning() then return end
 local folder = assert(game:GetService("ReplicatedStorage"):FindFirstChild("GridironVFX"), "Run chunk 01 first")
 local source = [==[
@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local Run = game:GetService("RunService")
 local Ball = require(script.Parent:WaitForChild("FootballFinish"))
 local Fx = require(script.Parent:WaitForChild("ParticleProfiles"))
+local Styles = require(script.Parent:WaitForChild("StyleProfiles"))
 local Motion, states = {}, setmetatable({}, { __mode = "k" })
 local ray = RaycastParams.new()
 ray.FilterType, ray.IgnoreWater, ray.RespectCanCollide = Enum.RaycastFilterType.Exclude, true, true
@@ -61,7 +62,7 @@ function Motion.step(character, hard)
 		else math.max(3.4, root.Size.Y / 2 + humanoid.HipHeight + 0.65), character)
 	if hit and turf then
 		s.last = now
-		Fx.cleats(hit.Position + hit.Normal * 0.05, flat(root.AssemblyLinearVelocity), hard)
+		Fx.cleats(hit.Position + hit.Normal * 0.05, flat(root.AssemblyLinearVelocity), hard, Styles.forCharacter(character))
 	end
 end
 
@@ -84,6 +85,10 @@ local function footprint(camera)
 end
 
 local hub, strands, body, lastPosition, angle, velocity, flying
+local launchStyle, launchTime, carryStyle
+function Motion.pass(style)
+	launchStyle, launchTime = style, os.clock()
+end
 local function build()
 	if hub then return end
 	hub = Instance.new("Part")
@@ -94,10 +99,7 @@ local function build()
 		local a, b, trail = Instance.new("Attachment"), Instance.new("Attachment"), Instance.new("Trail")
 		a.Parent, b.Parent = hub, hub
 		trail.Attachment0, trail.Attachment1, trail.Enabled = a, b, false
-		trail.Lifetime, trail.MinLength, trail.FaceCamera = 0.17, 0.05, false
-		trail.Color = ColorSequence.new(Color3.fromRGB(219, 213, 197), Color3.fromRGB(166, 177, 174))
-		trail.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 0.76),
-			NumberSequenceKeypoint.new(0.35, 0.89), NumberSequenceKeypoint.new(1, 1)})
+		trail.MinLength, trail.FaceCamera = 0.05, false
 		trail.WidthScale = NumberSequence.new(1, 0.1)
 		trail.Parent = hub
 		strands[i] = {a, b, trail}
@@ -118,6 +120,7 @@ local function flight(dt, camera)
 	if target ~= body then
 		disable(true)
 		body, lastPosition, velocity = target, nil, Vector3.zero
+		carryStyle = nil
 	end
 	if not body then return end
 	local pos = body.Position
@@ -134,6 +137,8 @@ local function flight(dt, camera)
 	local v = if not body.Anchored and physical.Magnitude >= 25 then physical else velocity
 	local phase = workspace:GetAttribute("MatchPhase")
 	local carried = workspace:GetAttribute("IsCarrying") == true or body:GetAttribute("IsCarrying") == true
+	if carried then carryStyle = Styles.forPlayer(Styles.carrier()) end
+	if phase == "Kickoff" or phase == "Ended" then launchStyle, carryStyle = nil, nil end
 	if carried or phase == "Kickoff" or phase == "Countdown" or phase == "Snap"
 		or phase == "Ended" or phase == "Touchdown" or v.Magnitude < (if flying then 30 else 40)
 		or (camera.CFrame.Position - pos).Magnitude > 240 then
@@ -141,6 +146,12 @@ local function flight(dt, camera)
 		return
 	end
 	build()
+	if not flying then
+		local style = (launchStyle and os.clock() - launchTime < 1.2 and launchStyle)
+			or carryStyle or Styles.forPlayer(Styles.carrier())
+		launchStyle, carryStyle = nil, nil
+		for _, strand in strands do Styles.trail(strand[3], style) end
+	end
 	flying = true
 	local radius = math.clamp(math.min(body.Size.X, body.Size.Y, body.Size.Z) * 0.52, 0.11, 0.75)
 	hub.CFrame = CFrame.lookAt(pos, pos + v, if math.abs(v.Unit.Y) > 0.98 then Vector3.xAxis else Vector3.yAxis)

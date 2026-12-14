@@ -4,10 +4,10 @@ local rbx = require("@lune/roblox")
 local dir = "f17_vfx/"
 local chunks = {}
 for _, name in fs.readDir(dir) do
-	if name:match("^%d%d_.*%.luau$") then table.insert(chunks, name) end
+	if name:match("^%d%d[a-z]?_.*%.luau$") then table.insert(chunks, name) end
 end
 table.sort(chunks)
-assert(#chunks == 6)
+assert(#chunks == 8)
 local function load(code, name, env)
 	return luau.load(code, {debugName = name, environment = env})
 end
@@ -34,14 +34,17 @@ end
 local function events(class, property)
 	local byInstance = {}
 	rbx.implementProperty(class, property, function(item)
-		local key = item:GetFullName()
+		local key = if property == "Activated" then item.Name else item:GetFullName()
 		if not byInstance[key] then byInstance[key] = signal() end
 		return byInstance[key]
 	end)
 end
 events("BindableEvent", "Event")
 events("RemoteEvent", "OnClientEvent")
+events("RemoteEvent", "OnServerEvent")
 events("Instance", "DescendantAdded")
+events("Instance", "DescendantRemoving")
+events("GuiButton", "Activated")
 rbx.implementMethod("RemoteEvent", "FireAllClients", function(item, ...) item.OnClientEvent:Fire(...) end)
 rbx.implementMethod("Instance", "WaitForChild", function(item, name) return assert(item:FindFirstChild(name), name) end)
 local phase = signal()
@@ -85,6 +88,25 @@ for name, bucket in calls do
 	simulated[name] = function(...) table.insert(bucket, table.pack(...)) end
 end
 local character = make("Model", "Receiver", world)
+local player = make("Player", "Receiver")
+local other = make("Player", "Thrower")
+local joined = signal()
+player.Character = character
+local playerGui = make("PlayerGui", "PlayerGui", player)
+local replica = make("ScreenGui", "GridironUI", playerGui)
+local views = make("Folder", "Views", make("Frame", "Root", replica))
+local creator = make("Frame", "CreatorView", views)
+creator.Visible = false
+local visibility, equipped = signal(), signal()
+rbx.implementMethod("Instance", "GetPropertyChangedSignal", function() return visibility end)
+rbx.implementMethod("Player", "GetAttributeChangedSignal", function(_, name)
+	assert(name == "EquippedVFX")
+	return equipped
+end)
+rbx.implementMethod("RemoteEvent", "FireServer", function(item, ...) item.OnServerEvent:Fire(player, ...) end)
+local onInvoke
+rbx.implementProperty("BindableFunction", "OnInvoke", function() return onInvoke end, function(_, fn) onInvoke = fn end)
+rbx.implementMethod("BindableFunction", "Invoke", function(_, ...) return onInvoke(...) end)
 make("Humanoid", "Humanoid", character).Health = 100
 local root = make("Part", "HumanoidRootPart", character)
 root.Position, root.AssemblyLinearVelocity = rbx.Vector3.new(18, 4, 0), rbx.Vector3.zero
@@ -98,7 +120,11 @@ local zone = make("Part", "EndZone_Away", world)
 zone.Size, zone.Position = rbx.Vector3.new(8, 0.3, 60), rbx.Vector3.new(2, 0, 0)
 local services = {
 	ReplicatedStorage = rs, ServerScriptService = scripts, ServerStorage = storage, StarterPlayer = starter,
-	Players = {LocalPlayer = {Character = character}, GetPlayers = function() return {} end, FindFirstChild = function() end},
+	Players = {
+		LocalPlayer = player, PlayerAdded = joined, GetPlayers = function() return {player, other} end,
+		GetPlayerFromCharacter = function(_, model) return if model == character then player else nil end,
+		FindFirstChild = function(_, name) return if name == other.Name then other elseif name == player.Name then player else nil end,
+	},
 	RunService = {
 		IsRunning = function() return running end, RenderStepped = render,
 		BindToRenderStep = function(_, name, _, callback)
@@ -116,18 +142,19 @@ local env = {
 	task = {defer = function(fn) fn() end},
 	RaycastParams = {new = function() return {} end},
 }
-for _, key in { "Instance", "CFrame", "Vector3", "Color3", "ColorSequence", "NumberSequence", "NumberSequenceKeypoint", "Enum" } do
+for _, key in { "Instance", "CFrame", "Vector3", "Vector2", "UDim", "UDim2", "Color3", "ColorSequence",
+	"NumberSequence", "NumberSequenceKeypoint", "Enum" } do
 	env[key] = rbx[key]
 end
 local required = {}
 env.require = function(item)
 	if item.Name == "ParticleProfiles" then return simulated end
-	if not required[item] then
+	if not required[item.Name] then
 		local scope = table.clone(env)
 		scope.script = item
-		required[item] = load(item.Source, item.Name, scope)()
+		required[item.Name] = load(item.Source, item.Name, scope)()
 	end
-	return required[item]
+	return required[item.Name]
 end
 local function apply()
 	for _, name in chunks do load(fs.readFile(dir .. name), name, env)() end
@@ -147,9 +174,11 @@ end
 apply()
 local ingress = storage.GridironVFX.Cue
 local remote = rs.GridironVFX.Cue
+local equip = rs.GridironVFX.SetEquippedVFX
 apply()
 assert(storage.GridironVFX.Cue == ingress and rs.GridironVFX.Cue == remote)
-assert(#playerScripts:GetChildren() == 1 and #rs.GridironVFX:GetChildren() == 5)
+assert(rs.GridironVFX.SetEquippedVFX == equip)
+assert(#playerScripts:GetChildren() == 2 and #rs.GridironVFX:GetChildren() == 7)
 laces(ball)
 laces(handle)
 assert(main.Material == rbx.Enum.Material.Pebble and originalLaces.Parent == authored and not main:FindFirstChild("GridironVFXLaces"))
@@ -162,32 +191,67 @@ print("Repeat install, runtime guard, templates: OK")
 
 load(scripts.GridironVFXBridge.Source, "bridge", env)()
 load(client.Source, "client", env)()
+local styles = env.require(rs.GridironVFX.StyleProfiles)
+local realistic, emerald = styles.resolve(nil), styles.resolve("EmeraldVolt")
+assert(player:GetAttribute("EquippedVFX") == "RealisticTurf" and styles.resolve("unknown") == realistic)
+local new = make("Player", "Joining")
+joined:Fire(new)
+assert(new:GetAttribute("EquippedVFX") == "RealisticTurf")
+load(playerScripts.GridironVFXStylePicker.Source, "picker", env)()
+local picker = playerGui.GridironVFXPicker
+assert(not picker.Enabled and #replica:GetDescendants() == 3)
+creator.Visible = true
+visibility:Fire()
+assert(picker.Enabled and picker.VFXStyles.Text:find("Realistic Turf", 1, true))
+picker.VFXStyles.Activated:Fire()
+assert(picker.Styles.Visible)
+picker.Styles.EmeraldVolt.Activated:Fire()
+equipped:Fire()
+assert(not picker.Styles.Visible and picker.VFXStyles.Text:find("Emerald Volt", 1, true))
+assert(player:GetAttribute("EquippedVFX") == "EmeraldVolt" and other:GetAttribute("EquippedVFX") == "RealisticTurf")
+equip.OnServerEvent:Fire(player, "NotAStyle")
+equip.OnServerEvent:Fire(player, {"NightParkGold"})
+assert(player:GetAttribute("EquippedVFX") == "EmeraldVolt")
+creator.Visible = false
+visibility:Fire()
+assert(not picker.Enabled)
+print("Locker/MyPlayer picker, validated equip, and default/fallback: OK")
 floor.Material = rbx.Enum.Material.Concrete
 match.Event:Fire({Action = "SpinMove", Character = character})
 assert(#calls.cleats == 0)
 floor.Material = rbx.Enum.Material.Grass
 match.Event:Fire({Action = "SpinMove", Character = character})
 assert(#calls.cleats == 1 and calls.cleats[1][3])
+assert(calls.cleats[1][4] == emerald)
 remote.OnClientEvent:Fire("Catch", ball)
 assert(#calls.catch == 0)
 legacyCatch.OnClientEvent:Fire({Character = character, Hand = "Left"})
 assert(#calls.catch == 1 and calls.catch[1][1] == hand.Position)
-ingress.Event:Fire({Action = "HitStick", Position = ball.Position})
+assert(calls.catch[1][2] == emerald)
+ingress.Event:Fire({Action = "HitStick", Position = ball.Position, Player = other})
 assert(#calls.impact == 1 and calls.impact[1][3] == true)
+assert(calls.impact[1][4] == realistic)
 
+assert(picker.SetEquippedVFX:Invoke("NightParkGold"))
+assert(player:GetAttribute("EquippedVFX") == "NightParkGold")
+equip.OnServerEvent:Fire(other, "EmeraldVolt")
+local gold = styles.resolve("NightParkGold")
+ingress.Event:Fire({Action = "Pass", Player = other})
 ball.Anchored = false
 ball.AssemblyLinearVelocity = rbx.Vector3.new(45, 0, 0)
 render:Fire(1/60)
 local spiral = assert(world:FindFirstChild("GridironVFXSpiral"))
 local trail = assert(spiral:FindFirstChildOfClass("Trail"))
-assert(trail.Enabled)
+assert(trail.Enabled and trail.Color.Keypoints[1].Value == emerald.trailHead)
 world:SetAttribute("IsCarrying", true)
 render:Fire(1/60)
 assert(not trail.Enabled)
+world:SetAttribute("BallCarrier", player.Name)
 legacy.OnClientEvent:Fire("Home", 7, 0)
 world:SetAttribute("MatchPhase", "Touchdown")
 phase:Fire()
 assert(#calls.pyro == 3 and calls.pyro[1][1] ~= calls.pyro[3][1])
+assert(calls.pyro[1][2] == gold)
 local original = camera.CFrame
 shake(1/30)
 assert(camera.CFrame ~= original)

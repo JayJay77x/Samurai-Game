@@ -1,4 +1,4 @@
--- Gridiron VFX 3/6: install server-only cue ingress (Studio Edit mode).
+-- Gridiron VFX: install server cue ingress and validate style requests (Studio Edit mode).
 if game:GetService("RunService"):IsRunning() then return end
 local rs = game:GetService("ReplicatedStorage")
 local storage = game:GetService("ServerStorage")
@@ -17,15 +17,30 @@ local function ensure(parent, name, class)
 	return item
 end
 ensure(folder, "Cue", "RemoteEvent")
+ensure(folder, "SetEquippedVFX", "RemoteEvent")
 ensure(ensure(storage, "GridironVFX", "Folder"), "Cue", "BindableEvent")
 
 local source = [==[
 local rs = game:GetService("ReplicatedStorage")
+local players = game:GetService("Players")
 local scripts = game:GetService("ServerScriptService")
 local storage = game:GetService("ServerStorage")
 local folder = rs:WaitForChild("GridironVFX")
 local remote = folder:WaitForChild("Cue")
 local ball = require(folder:WaitForChild("FootballFinish"))
+local styles = require(folder:WaitForChild("StyleProfiles"))
+local function init(player)
+	if not styles.valid(player:GetAttribute(styles.Attribute)) then
+		player:SetAttribute(styles.Attribute, styles.Default)
+	end
+end
+players.PlayerAdded:Connect(init)
+for _, player in players:GetPlayers() do init(player) end
+folder:WaitForChild("SetEquippedVFX").OnServerEvent:Connect(function(player, value)
+	if styles.valid(value) and player:GetAttribute(styles.Attribute) ~= value then
+		player:SetAttribute(styles.Attribute, value)
+	end
+end)
 local ingress = storage:WaitForChild("GridironVFX"):WaitForChild("Cue")
 local generic = { MatchAction = true, MatchActions = true, MatchActionEvent = true, MatchActionRemote = true }
 local dedicated = {

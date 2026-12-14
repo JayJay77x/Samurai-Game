@@ -1,4 +1,4 @@
--- Gridiron VFX 5/6: install end-zone staging and camera shake (Studio Edit mode).
+-- Gridiron VFX: install end-zone staging and camera shake (Studio Edit mode).
 if game:GetService("RunService"):IsRunning() then return end
 local folder = assert(game:GetService("ReplicatedStorage"):FindFirstChild("GridironVFX"), "Run chunk 01 first")
 local source = [==[
@@ -42,7 +42,7 @@ Run:BindToRenderStep("GridironVFXShake", Enum.RenderPriority.Camera.Value + 1, f
 	applied, prevCamera = camera.CFrame, camera
 end)
 
-function Score.play(pos, team, actor, camera)
+function Score.play(pos, team, actor, camera, style)
 	local zone = findZone(pos or camera.CFrame.Position, if type(team) == "string" then team:lower() else "")
 	if zone then
 		local x = zone.Size.X >= zone.Size.Z
@@ -51,12 +51,12 @@ function Score.play(pos, team, actor, camera)
 		pos = zone.Position + Vector3.yAxis * (zone.Size.Y / 2 + 0.12)
 		for i = -1, 1 do
 			local jet = pos + axis * width * i
-			if (jet - camera.CFrame.Position).Magnitude <= 260 then Fx.pyro(jet) end
+			if (jet - camera.CFrame.Position).Magnitude <= 260 then Fx.pyro(jet, style) end
 		end
 	elseif pos then
 		local hit = Motion.ground(pos + Vector3.yAxis * 2, 10, actor)
 		pos = if hit then hit.Position + hit.Normal * 0.12 else pos
-		Fx.pyro(pos)
+		Fx.pyro(pos, style)
 	else return nil end
 	shakeTime, strength = 0.42, math.clamp(1 - (pos - camera.CFrame.Position).Magnitude / 120, 0, 1)
 	return pos
