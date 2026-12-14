@@ -7,7 +7,8 @@ if not module then
 end
 assert(module:IsA("ModuleScript"), "GridironQA_MatchArenaV3 must be a ModuleScript")
 local source = module.Source
-if source:find("-- f17 ball skins", 1, true) then return end
+local hasSkins = source:find("-- f17 ball skins", 1, true)
+if source:find("-- f17 welded ball movement", 1, true) then return end
 
 local function replace(anchor, replacement)
 	local first, last = source:find(anchor, 1, true)
@@ -15,8 +16,18 @@ local function replace(anchor, replacement)
 	source = source:sub(1, first - 1) .. replacement .. source:sub(last + 1)
 end
 
-local opening = 'local Arena = {}'
-replace(opening, opening .. [=[
+local movement = "\t\telse\n\t\t\tphysical.Position = pos\n\t\tend"
+replace(movement, [=[
+		elseif owned and physical:FindFirstChild("GridironPBRBall") then
+			-- f17 welded ball movement
+			physical.CFrame += pos - physical.Position
+		else
+			physical.Position = pos
+		end]=])
+
+if not hasSkins then
+	local opening = 'local Arena = {}'
+	replace(opening, opening .. [=[
 
 -- f17 ball skins
 local Players = game:GetService("Players")
@@ -24,16 +35,8 @@ local cosmetics = game:GetService("ReplicatedStorage"):WaitForChild("GridironCos
 local Geometry = require(cosmetics:WaitForChild("GearGeometry"))
 ]=])
 
-local movement = "\t\telse\n\t\t\tphysical.Position = pos\n\t\tend"
-replace(movement, [=[
-		elseif owned and physical:FindFirstChild("GridironPBRBall") then
-			physical.CFrame += pos - physical.Position
-		else
-			physical.Position = pos
-		end]=])
-
-local kickoff = "local function kickoff()"
-replace(kickoff, kickoff .. [=[
+	local kickoff = "local function kickoff()"
+	replace(kickoff, kickoff .. [=[
 
 		local player = Players:GetPlayerFromCharacter(root.Parent)
 		local id = player and player:GetAttribute("EquippedBall")
@@ -50,6 +53,7 @@ replace(kickoff, kickoff .. [=[
 			proxy:Destroy()
 		end
 ]=])
+end
 
 module.Source = source
 print("[f17 gear] Extended QA match kickoff and movement with equipped ball skins")

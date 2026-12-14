@@ -288,7 +288,14 @@ arenaEnv.require = function(module)
 		return true
 	end }
 end
-local arena = compile(storage:FindFirstChild("GridironQA_MatchArenaV3").Source, "QA movement fixture", arenaEnv)()
+local arenaModule = storage:FindFirstChild("GridironQA_MatchArenaV3")
+local currentArena = arenaModule.Source
+local oldArena, removed = currentArena:gsub('\t\telseif owned and physical:FindFirstChild%("GridironPBRBall"%) then\n\t\t\t%-%- f17 welded ball movement\n\t\t\tphysical.CFrame %+= pos %- physical.Position\n', "")
+assert(removed == 1)
+arenaModule.Source = oldArena
+run(folder .. "06_qa_match_ball.luau")
+assert(arenaModule.Source == currentArena)
+local arena = compile(arenaModule.Source, "QA movement fixture", arenaEnv)()
 local match = arena.open({}, { Parent = matchModel }, "2v2")
 local _, physical = match.Kickoff()
 local visual = assert(physical:FindFirstChild("GridironPBRBall"))
