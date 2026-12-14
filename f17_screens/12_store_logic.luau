@@ -1,14 +1,12 @@
 -- 12_store_logic.luau
--- Edit-mode idempotent chunk: installs upgraded GridironUIModules.StoreLogic
--- (custom ScreenIcons gear glyphs, FREE/GD Coins pills, EQUIP/EQUIPPED state, wired to existing remotes).
+-- Idempotent chunk: installs GridironUIModules.StoreLogic.
 
-local StarterGui = game:GetService("StarterGui")
-local mods = StarterGui:WaitForChild("GridironUI"):WaitForChild("GridironUIModules")
-local old = mods:FindFirstChild("StoreLogic")
-if old then old:Destroy() end
+local mods = game:GetService("StarterGui"):WaitForChild("GridironUI"):WaitForChild("GridironUIModules")
+local old = mods:FindFirstChild("StoreLogic"); if old then old:Destroy() end
 
 local src = [=[
 local Icons = require(script.Parent:WaitForChild("ScreenIcons"))
+local H = Color3.fromHex
 local M = {}
 
 local ACCENTS = { JERSEYS = "#3B82F6", SHORTS = "#22C55E", CLEATS = "#F97316", GLOVES = "#A855F7", BALLS = "#FACC15" }
@@ -46,35 +44,38 @@ function M.mount(ctx: { storeView: Frame, Remotes: any, toast: (string, string?)
 			if selectedCat == "ALL" or (selectedCat == "FREE" and price == 0) or cat == selectedCat then
 				local acc = ACCENTS[cat] or "#FACC15"
 				local isEq = equippedSet[id] == true
-				local c = Instance.new("Frame"); c.BackgroundColor3 = Color3.fromHex("#0D1320"); c.BackgroundTransparency = 0.08; c.LayoutOrder = i; c.Parent = itemGrid
+				local c = Instance.new("Frame"); c.BackgroundColor3 = H("#0D1320"); c.BackgroundTransparency = 0.08; c.LayoutOrder = i; c.Parent = itemGrid
 				local cr = Instance.new("UICorner"); cr.CornerRadius = UDim.new(0, 14); cr.Parent = c
-				local st = Instance.new("UIStroke"); st.Color = isEq and Color3.fromHex("#22C55E") or Color3.fromHex("#29344A"); st.Thickness = isEq and 2 or 1.1; st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border; st.Parent = c
+				local st = Instance.new("UIStroke"); st.Color = H(isEq and "#22C55E" or "#29344A"); st.Thickness = isEq and 2 or 1.1; st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border; st.Parent = c
 
 				local ic = Icons.build(c, cat, acc, 40); ic.Position = UDim2.fromOffset(12, 12)
 				local pill = Instance.new("TextLabel"); pill.Size = UDim2.fromOffset(74, 20); pill.Position = UDim2.new(1, -12, 0, 12); pill.AnchorPoint = Vector2.new(1, 0)
-				pill.BackgroundColor3 = price == 0 and Color3.fromHex("#0F2D1E") or Color3.fromHex("#261F0B")
-				pill.Font = Enum.Font.GothamBlack; pill.TextSize = 10; pill.TextColor3 = price == 0 and Color3.fromHex("#22C55E") or Color3.fromHex("#FACC15")
+				pill.BackgroundColor3 = H(price == 0 and "#0F2D1E" or "#261F0B")
+				pill.Font = Enum.Font.GothamBlack; pill.TextSize = 10; pill.TextColor3 = H(price == 0 and "#22C55E" or "#FACC15")
 				pill.Text = price == 0 and "FREE" or (commas(price) .. " GD"); pill.Parent = c
 				local pcr = Instance.new("UICorner"); pcr.CornerRadius = UDim.new(0, 10); pcr.Parent = pill
 
 				local tg = Instance.new("TextLabel"); tg.Size = UDim2.new(1, -24, 0, 14); tg.Position = UDim2.fromOffset(12, 60); tg.BackgroundTransparency = 1
-				tg.Font = Enum.Font.GothamBold; tg.TextSize = 10; tg.TextColor3 = Color3.fromHex(acc); tg.Text = cat; tg.TextXAlignment = Enum.TextXAlignment.Left; tg.Parent = c
+				tg.Font = Enum.Font.GothamBold; tg.TextSize = 10; tg.TextColor3 = H(acc); tg.Text = cat; tg.TextXAlignment = Enum.TextXAlignment.Left; tg.Parent = c
 
 				local nm = Instance.new("TextLabel"); nm.Size = UDim2.new(1, -24, 0, 38); nm.Position = UDim2.fromOffset(12, 76); nm.BackgroundTransparency = 1
 				nm.Font = Enum.Font.GothamBlack; nm.TextSize = 14; nm.TextWrapped = true; nm.TextColor3 = Color3.new(1, 1, 1); nm.Text = tostring(item.name or item.Name or id); nm.TextXAlignment = Enum.TextXAlignment.Left; nm.TextYAlignment = Enum.TextYAlignment.Top; nm.Parent = c
 
 				local eq = Instance.new("TextButton"); eq.Size = UDim2.new(1, -24, 0, 32); eq.Position = UDim2.new(0, 12, 1, -12); eq.AnchorPoint = Vector2.new(0, 1)
-				eq.BackgroundColor3 = isEq and Color3.fromHex("#13261E") or Color3.fromHex("#22C55E")
-				eq.Font = Enum.Font.GothamBlack; eq.TextSize = 12; eq.TextColor3 = isEq and Color3.fromHex("#22C55E") or Color3.fromHex("#052E16")
+				eq.BackgroundColor3 = H(isEq and "#13261E" or "#22C55E")
+				eq.Font = Enum.Font.GothamBlack; eq.TextSize = 12; eq.TextColor3 = H(isEq and "#22C55E" or "#052E16")
 				eq.Text = isEq and "EQUIPPED" or "EQUIP"; eq.AutoButtonColor = false; eq.Parent = c
 				local ec = Instance.new("UICorner"); ec.CornerRadius = UDim.new(0, 16); ec.Parent = eq
 
 				eq.MouseButton1Click:Connect(function()
-					local ok, res = Remotes.equipCosmetic(id, cat)
-					equippedSet[id] = true
-					eqLabel.Text = "Equipped: " .. tostring(item.name or id)
-					renderStore(); ctx.refreshViewports()
-					toast(ok and ("Equipped " .. tostring(item.name or id)) or tostring(res or "Equip requested"), "#22C55E")
+					local eqCat = tostring(item.equipCat or (cat == "HAIR" and "Hair" or "Outfit"))
+					local ok, res = Remotes.equipCosmetic(eqCat, id)
+					if ok then
+						equippedSet[id] = true
+						eqLabel.Text = "Equipped: " .. tostring(item.name or id)
+						renderStore(); ctx.refreshViewports()
+					end
+					toast(ok and ("Equipped " .. tostring(item.name or id)) or tostring(res or "Equip failed"), ok and "#22C55E" or "#F43F5E")
 				end)
 			end
 		end
@@ -87,9 +88,9 @@ function M.mount(ctx: { storeView: Frame, Remotes: any, toast: (string, string?)
 				for _, o in ipairs(sv.CategoryBar:GetChildren()) do
 					if o:IsA("TextButton") then
 						local on = (o == b)
-						o.BackgroundColor3 = on and Color3.new(1, 1, 1) or Color3.fromHex("#111722")
+						o.BackgroundColor3 = on and Color3.new(1, 1, 1) or H("#111722")
 						o.BackgroundTransparency = on and 0 or 0.14
-						o.TextColor3 = on and Color3.fromHex("#090D16") or Color3.fromHex("#CBD5E1")
+						o.TextColor3 = H(on and "#090D16" or "#CBD5E1")
 					end
 				end
 				renderStore()
@@ -97,26 +98,24 @@ function M.mount(ctx: { storeView: Frame, Remotes: any, toast: (string, string?)
 		end
 	end
 
-	local function addItem(raw: any, defCat: string, forceFree: boolean)
+	local function addItem(raw: any, defCat: string, eqCat: string, forceFree: boolean)
 		if type(raw) ~= "table" then return end
 		local id = tostring(raw.id or raw.Id or raw.Name or "")
 		if id == "" then return end
-		table.insert(items, {
-			id = id,
-			name = tostring(raw.name or raw.Name or raw.displayName or id),
-			category = string.upper(tostring(raw.category or raw.Category or raw.Slot or defCat)),
-			price = forceFree and 0 or (tonumber(raw.price or raw.Price or raw.Cost or 0) or 0),
-		})
+		local rc = string.upper(tostring(raw.category or raw.Category or raw.Slot or ""))
+		local uiCat = (rc == "" or rc == "OUTFIT" or rc == "CLOTHES" or rc == "HAIR") and defCat or rc
+		local srvCat = (rc == "HAIR" or eqCat == "Hair") and "Hair" or "Outfit"
+		table.insert(items, { id = id, name = tostring(raw.name or raw.Name or raw.displayName or id), category = uiCat, equipCat = srvCat, price = forceFree and 0 or (tonumber(raw.price or raw.Price or raw.Cost or 0) or 0) })
 	end
 
 	task.spawn(function()
 		local cat = Remotes.getCosmeticsCatalog()
 		if type(cat) == "table" then
 			if type(cat.Hairs) == "table" or type(cat.Outfits) == "table" then
-				for _, v in ipairs(cat.Outfits or {}) do addItem(v, "JERSEYS", false) end
-				for _, v in ipairs(cat.Hairs or {}) do addItem(v, "GLOVES", false) end
+				for _, v in ipairs(cat.Outfits or {}) do addItem(v, "JERSEYS", "Outfit", false) end
+				for _, v in ipairs(cat.Hairs or {}) do addItem(v, "GLOVES", "Hair", false) end
 			else
-				for k, v in pairs(cat) do if type(v) == "table" then v.id = v.id or tostring(k); addItem(v, "JERSEYS", false) end end
+				for k, v in pairs(cat) do if type(v) == "table" then v.id = v.id or tostring(k); addItem(v, "JERSEYS", "Outfit", false) end end
 			end
 		end
 		local okF, free = Remotes.getFreeCosmetics()
@@ -126,10 +125,10 @@ function M.mount(ctx: { storeView: Frame, Remotes: any, toast: (string, string?)
 				if free.Equipped.Hair and free.Equipped.Hair ~= "" then equippedSet[tostring(free.Equipped.Hair)] = true end
 			end
 			if type(free.Hairs) == "table" or type(free.Outfits) == "table" then
-				for _, v in ipairs(free.Outfits or {}) do addItem(v, "JERSEYS", true) end
-				for _, v in ipairs(free.Hairs or {}) do addItem(v, "GLOVES", true) end
+				for _, v in ipairs(free.Outfits or {}) do addItem(v, "JERSEYS", "Outfit", true) end
+				for _, v in ipairs(free.Hairs or {}) do addItem(v, "GLOVES", "Hair", true) end
 			else
-				for k, v in pairs(free) do if k ~= "Equipped" and type(v) == "table" then v.id = v.id or tostring(k); addItem(v, "JERSEYS", true) end end
+				for k, v in pairs(free) do if k ~= "Equipped" and type(v) == "table" then v.id = v.id or tostring(k); addItem(v, "JERSEYS", "Outfit", true) end end
 			end
 		end
 		renderStore()
