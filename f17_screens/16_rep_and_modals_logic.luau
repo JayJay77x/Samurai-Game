@@ -17,7 +17,13 @@ local function updateRecord(w,l,menuOpen)
 	local head = lp and lp.Character and F(lp.Character,"Head")
 	if not (head and head:IsA("BasePart")) then return end
 	local bb = F(head,"GridironRecordBillboard")
-	if not bb then return end
+	if not bb then
+		bb = I("BillboardGui"); bb.Name,bb.Size,bb.StudsOffset,bb.MaxDistance,bb.Parent = "GridironRecordBillboard",UDim2.fromOffset(96,26),Vector3.new(0,2.55,0),85,head
+		local bg = I("Frame"); bg.Name,bg.Size,bg.BackgroundColor3,bg.BackgroundTransparency,bg.Parent = "Pill",US(1,1),H("#090D16"),0.25,bb
+		I("UICorner",bg).CornerRadius = UDim.new(0,13)
+		local st = I("UIStroke"); st.Name,st.Thickness,st.Parent = "Ring",1.4,bg
+		local lb = I("TextLabel"); lb.Name,lb.Size,lb.BackgroundTransparency,lb.Font,lb.TextSize,lb.Parent = "RecText",US(1,1),1,Enum.Font.GothamBlack,13,bg
+	end
 	bb.Enabled = not menuOpen
 	local pill = F(bb,"Pill")
 	local lb,ring = pill and F(pill,"RecText"),pill and F(pill,"Ring")
@@ -42,50 +48,49 @@ function M.mount(ctx)
 	clk(cm,"CloseBtn",closeAll); clk(dm,"CloseBtn",closeAll); if um then clk(um,"CloseBtn",closeAll) end
 
 	clk(cm,"RedeemBtn",function()
-		local box = W(cm,"CodeInput")
-		local code = string.gsub(box.Text,"%s+",""); if #code==0 then toast("Enter a code first.","#F59E0B"); return end
-		local ok,res = Remotes.redeemCode(code)
+		local box=W(cm,"CodeInput"); local code=box.Text:gsub("%s+","")
+		if #code==0 then toast("Enter a code first.","#F59E0B"); return end
+		local ok,res=Remotes.redeemCode(code)
 		toast(tostring((type(res)=="table" and (res.message or res.Message)) or (type(res)=="string" and res) or (ok and "Code redeemed!" or "Invalid code")),ok and "#22C55E" or "#F43F5E")
 		box.Text=""
 	end)
 	clk(dm,"ClaimBtn",function()
-		local ok,res = Remotes.claimDailyReward()
-		local msg = tostring((type(res)=="table" and (res.message or res.Message)) or (type(res)=="string" and res) or (ok and "Claimed!" or "Already claimed"))
+		local ok,res=Remotes.claimDailyReward()
+		local msg=tostring((type(res)=="table" and (res.message or res.Message)) or (type(res)=="string" and res) or (ok and "Claimed!" or "Already claimed"))
 		W(dm,"DailyStatus").Text=msg; toast(msg,ok and "#22C55E" or "#FACC15")
 	end)
 
-	local defs = {Opt_ShowFieldsHUD=true,Opt_StadiumAudio=true,Opt_AutoRotateStage=false,Opt_LowLatencyUI=false}
+	local defs={Opt_ShowFieldsHUD=true,Opt_StadiumAudio=true,Opt_AutoRotateStage=false,Opt_LowLatencyUI=false}
 	local function setT(r,on)
-		local tb = F(r,"ToggleBtn"); if not tb then return end
-		tb.Text,tb.BackgroundColor3,tb.TextColor3 = on and "ON" or "OFF",H(on and "#22C55E" or "#334155"),H(on and "#052E16" or "#CBD5E1")
+		local tb=F(r,"ToggleBtn"); if not tb then return end
+		tb.Text,tb.BackgroundColor3,tb.TextColor3=on and "ON" or "OFF",H(on and "#22C55E" or "#334155"),H(on and "#052E16" or "#CBD5E1")
 		if r.Name=="Opt_ShowFieldsHUD" then local fp=F(parkHud,"FieldsPanel"); if fp and fp:IsA("GuiObject") then fp.Visible=on end
 		elseif r.Name=="Opt_StadiumAudio" then for _,s in ipairs(SS:GetDescendants()) do if s:IsA("Sound") then s.Volume=on and (tonumber(s:GetAttribute("OrigVol")) or 0.5) or 0 end end
 		elseif r.Name=="Opt_AutoRotateStage" then gui:SetAttribute("AutoRotateStage",on)
 		elseif r.Name=="Opt_LowLatencyUI" then gui:SetAttribute("LowLatencyUI",on) end
 	end
 
-	local sCard = W(setV,"SettingsCard")
+	local sCard=W(setV,"SettingsCard")
 	for _,r in ipairs(sCard:GetChildren()) do if r:IsA("Frame") then clk(r,"ToggleBtn",function() setT(r,F(r,"ToggleBtn").Text~="ON") end) end end
-	local cCard = F(setV,"ControlsCard")
+	local cCard=F(setV,"ControlsCard")
 	if cCard then clk(cCard,"ResetDefaultsBtn",function() for _,r in ipairs(sCard:GetChildren()) do if r:IsA("Frame") and defs[r.Name]~=nil then setT(r,defs[r.Name]) end end; toast("Settings reset.","#3B82F6") end) end
 
-	local curW,curL,curTier,claimed,profChip = 0,0,1,{},W(rc,"ProfileChip")
+	local curW,curL,curTier,claimed,profChip=0,0,1,{},W(rc,"ProfileChip")
 	local function paintTier(tc)
-		local p = F(tc,"UnlockPill"); if not (p and (p:IsA("TextButton") or p:IsA("TextLabel"))) then return end
-		local u,cl = curTier>=(tonumber(tc:GetAttribute("MinTier")) or 99),claimed[tc.Name]==true
-		p.Text,p.BackgroundColor3,p.TextColor3 = cl and "CLAIMED" or (u and "CLAIM" or "LOCKED"),H(cl and "#0F2D1E" or (u and "#22C55E" or "#151D2E")),H(cl and "#22C55E" or (u and "#052E16" or "#94A3B8"))
+		local p=F(tc,"UnlockPill"); if not (p and (p:IsA("TextButton") or p:IsA("TextLabel"))) then return end
+		local u,cl=curTier>=(tonumber(tc:GetAttribute("MinTier")) or 99),claimed[tc.Name]==true
+		p.Text,p.BackgroundColor3,p.TextColor3=cl and "CLAIMED" or (u and "CLAIM" or "LOCKED"),H(cl and "#0F2D1E" or (u and "#22C55E" or "#151D2E")),H(cl and "#22C55E" or (u and "#052E16" or "#94A3B8"))
 	end
 	for _,tc in ipairs(W(seasonV,"TierList"):GetChildren()) do
 		if tc:IsA("Frame") then
 			clk(tc,"UnlockPill",function()
-				local mt = tonumber(tc:GetAttribute("MinTier")) or 99
+				local mt=tonumber(tc:GetAttribute("MinTier")) or 99
 				if curTier<mt then toast("Reach Tier "..mt.." to unlock.","#FACC15"); return end
 				if claimed[tc.Name] then toast("Already claimed.","#94A3B8"); return end
-				local rf = F(RS,"ClaimSeasonReward")
-				if not (rf and rf:IsA("RemoteFunction")) then toast("Season reward claim unavailable.","#FACC15"); return end
-				local okC,rC = pcall(rf.InvokeServer,rf,mt)
-				local granted = okC and (rC==true or (type(rC)=="table" and rC.ok==true))
-				if not granted then toast(tostring((type(rC)=="table" and (rC.message or rC.error)) or (type(rC)=="string" and rC) or "Claim failed"),"#F43F5E"); return end
+				local rf=F(RS,"ClaimSeasonReward")
+				if not (rf and rf:IsA("RemoteFunction")) then toast("Season claim unavailable.","#FACC15"); return end
+				local okC,rC=pcall(rf.InvokeServer,rf,mt)
+				if not (okC and (rC==true or (type(rC)=="table" and rC.ok==true))) then toast(tostring((type(rC)=="table" and (rC.message or rC.error)) or (type(rC)=="string" and rC) or "Claim failed"),"#F43F5E"); return end
 				claimed[tc.Name]=true; paintTier(tc); toast("Claimed Tier "..mt.." reward!","#22C55E")
 			end)
 		end
@@ -93,16 +98,16 @@ function M.mount(ctx)
 	local function applyRep(d)
 		if type(d)~="table" then return end
 		local rep,tier = tonumber(d.rep or d.Rep or d.REP or 0) or 0,tostring(d.tier or d.Tier or d.rank or "ROOKIE")
-		local tNum = tonumber(d.tierNumber or d.level) or math.clamp(math.floor(rep/250)+1,1,50)
-		local w,l = tonumber(d.wins or d.Wins or 0) or 0,tonumber(d.losses or d.Losses or 0) or 0; curW,curL,curTier=w,l,tNum
-		local coins = tonumber(d.coins or d.Coins); if coins then W(W(rc,"CoinsPill"),"Value").Text=commas(coins) end
-		W(W(rc,"RepPill"),"Value").Text=commas(rep)
-		W(profChip,"RepMeta").Text=string.upper(tier).." · "..commas(rep).." REP"
-		local mp = W(parkHud,"MyProfileCard"); W(mp,"StatsLabel").Text=string.upper(tier).." · "..commas(rep).." REP"
+		local tNum,w,l = tonumber(d.tierNumber or d.level) or math.clamp(math.floor(rep/250)+1,1,50),tonumber(d.wins or d.Wins or 0) or 0,tonumber(d.losses or d.Losses or 0) or 0
+		curW,curL,curTier=w,l,tNum
+		local coins,ut,cr = tonumber(d.coins or d.Coins),string.upper(tier),commas(rep)
+		if coins then W(W(rc,"CoinsPill"),"Value").Text=commas(coins) end
+		W(W(rc,"RepPill"),"Value").Text=cr; W(profChip,"RepMeta").Text=ut.." · "..cr.." REP"
+		local mp = W(parkHud,"MyProfileCard"); W(mp,"StatsLabel").Text=ut.." · "..cr.." REP"
 		local rec = F(mp,"RecordLabel"); if rec then rec.Text=string.format("%d-%d · %d%%",w,l,(w+l>0) and math.floor((w/(w+l))*100) or 0) end
 		local hero = W(seasonV,"RepHero")
-		W(hero,"TierTitle").Text="<i>"..string.upper(tier).." · TIER "..tNum.."</i>"
-		W(hero,"RepCount").Text=commas(rep).." REP · "..w.."W-"..l.."L"
+		W(hero,"TierTitle").Text="<i>"..ut.." · TIER "..tNum.."</i>"
+		W(hero,"RepCount").Text=cr.." REP · "..w.."W-"..l.."L"
 		W(W(hero,"ProgressBg"),"ProgressFill").Size=UDim2.new(math.clamp((rep%250)/250,0.06,1),0,1,0)
 		for _,tc in ipairs(W(seasonV,"TierList"):GetChildren()) do if tc:IsA("Frame") then paintTier(tc) end end
 		updateRecord(w,l,root.Visible)
