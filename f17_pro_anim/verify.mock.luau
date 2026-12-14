@@ -252,10 +252,11 @@ local function verify(builderDir, parkInstalled)
 	local rs = make("ReplicatedStorage", "ReplicatedStorage")
 	local starter = make("StarterPlayer", "StarterPlayer")
 	local workspace = make("Workspace", "Workspace")
+	local studio = true
 	local services = {
 		ReplicatedStorage = rs, StarterPlayer = starter, Workspace = workspace, Players = {}, UserInputService = {},
 		RunService = {
-			IsStudio = function() return true end, IsServer = function() return true end,
+			IsStudio = function() return studio end, IsServer = function() return true end,
 			PreSimulation = if parkInstalled then signal() else nil,
 			Stepped = {Connect = function(_, cb)
 				return signal():Connect(function(dt) cb(0, dt) end)
@@ -340,6 +341,30 @@ local function verify(builderDir, parkInstalled)
 			end
 		end
 	end
+	studio = false
+	local live = env.require(animator)
+	local folder = rs.GridironAnimations
+	folder.QBQuickSlant:SetAttribute("AssetId", "")
+	local throws = {"QBThrow", "QBPass", "PassBall", "ThrowBall", "Pass", "Throw"}
+	if parkInstalled then
+		folder.QBThrow:SetAttribute("AssetId", 123)
+		for _, alias in throws do assert(live.Resolve(alias) == "QBThrow", alias) end
+	end
+	folder.QBQuickSlant:SetAttribute("AssetId", 456)
+	for _, alias in throws do assert(live.Resolve(alias) == "QBQuickSlant", alias) end
+	folder.QBQuickSlant:SetAttribute("AssetId", "")
+	live.Config.Overrides.QBQuickSlant = "rbxassetid://789"
+	for _, alias in throws do assert(live.Resolve(alias) == "QBQuickSlant", alias) end
+	folder.OneHandCatch:SetAttribute("AssetId", 321)
+	live.Config.Overrides.Griddy = 654
+	live.Config.Overrides.JukeRight = 987
+	folder.JukeLeft:SetAttribute("AssetId", "")
+	for _ = 1, 20 do
+		assert(live.Resolve("Catch") == "OneHandCatch")
+		assert(live.Resolve("TDCelebration") == "Griddy")
+		assert(live.Resolve("Juke", "Left") == "JukeRight")
+	end
+	assert(folder[live.Resolve("Defense")]:GetAttribute("Group") == "Defense")
 	print(("%s: 24 moves, R15 hierarchy, markers, rotation/loop continuity, aliases, assets and double install OK"):format(builderDir))
 end
 

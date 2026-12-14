@@ -80,19 +80,50 @@ for name in A.ProNames do
 end
 table.sort(additions)
 for _, name in additions do table.insert(A.Order, name) end
-A.Aliases.qbthrow, A.Aliases.qbpass, A.Aliases.passball = "QBQuickSlant", "QBQuickSlant", "QBQuickSlant"
-A.Aliases.throwball, A.Aliases.pass, A.Aliases.throw = "QBQuickSlant", "QBQuickSlant", "QBQuickSlant"
+A.Aliases.qbthrow, A.Aliases.qbpass, A.Aliases.passball = "QBThrow", "QBThrow", "QBThrow"
+A.Aliases.throwball, A.Aliases.pass, A.Aliases.throw = "QBThrow", "QBThrow", "QBThrow"
 A.Aliases.tdcelebration, A.Aliases.touchdown, A.Aliases.td = "Celebration", "Celebration", "Celebration"
 A.Aliases.catch, A.Aliases.defense = "Catch", "Defense"
 -- END f17_pro animator config
 ]==]
 
+local publishedCheck = [==[
+-- BEGIN f17_pro published assets
+local function proHasAsset(name)
+	local id = A.Config.Overrides[name]
+	local sequence = seqByNorm[norm(name)]
+	if (id == nil or id == "") and sequence then id = sequence:GetAttribute("AssetId") end
+	return id ~= nil and id ~= "" and id ~= 0
+end
+-- END f17_pro published assets
+]==]
+
 local aliasesBeforeLegacyNames = [==[
 -- BEGIN f17_pro legacy alias precedence
-if n == "qbthrow" or n == "tdcelebration" then
+if A.Aliases[n] == "QBThrow" then
+	n = if IS_STUDIO or proHasAsset("QBQuickSlant") then "qbquickslant" else "qbthrow"
+elseif n == "tdcelebration" then
 	n = norm(A.Aliases[n])
 end
 -- END f17_pro legacy alias precedence
+]==]
+
+local publishedGroup = [==[
+-- BEGIN f17_pro published groups
+if not IS_STUDIO and list then
+	local published = {}
+	for _, name in list do
+		if proHasAsset(name) then table.insert(published, name) end
+	end
+	if #published > 0 then
+		if target == "juke" and direction then
+			local preferred = if direction == "Left" then "JukeLeft" else "JukeRight"
+			if table.find(published, preferred) then return preferred end
+		end
+		return published[math.random(1, #published)]
+	end
+end
+-- END f17_pro published groups
 ]==]
 
 local studioOverride = [==[
@@ -116,7 +147,9 @@ end
 
 local builderSource = insert(builder.Source, "\nreturn Builder", definitions, "definitions")
 local animatorSource = insert(animator.Source, "\nreturn A\n", config, "animator config")
+animatorSource = insert(animatorSource, "\nfunction A.Resolve", publishedCheck, "published assets")
 animatorSource = insert(animatorSource, "\n\tif seqByNorm[n] then", aliasesBeforeLegacyNames, "legacy alias precedence")
+animatorSource = insert(animatorSource, "\n\tif list and #list > 0 then", publishedGroup, "published groups")
 animatorSource = insert(animatorSource, "\n\tlocal id: string? = nil", studioOverride, "Studio preview assets")
 
 local snapshot = builder:Clone()
