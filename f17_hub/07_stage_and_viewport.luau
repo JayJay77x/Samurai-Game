@@ -25,17 +25,13 @@ local function frameModel(clone: Model, cam: Camera, yawDeg: number, zoom: numbe
 	local center: Vector3
 	local bodyH = 5.3
 	if hrp and hrp:IsA("BasePart") then
-		-- Prune detached accessory parts (e.g. DreadsFreeformLocs near origin) far from HRP in preview clone
 		for _, d in ipairs(clone:GetDescendants()) do
 			if d:IsA("BasePart") and (d.Position - hrp.Position).Magnitude > 6.5 then d:Destroy() end
 		end
 		center = hrp.Position
-		if head and head:IsA("BasePart") then
-			bodyH = math.clamp((head.Position.Y - hrp.Position.Y) * 3.4, 4.8, 7.2)
-		end
+		if head and head:IsA("BasePart") then bodyH = math.clamp((head.Position.Y - hrp.Position.Y) * 3.4, 4.8, 7.2) end
 	else
-		local cf, sz = clone:GetBoundingBox()
-		center = cf.Position; bodyH = math.clamp(sz.Y, 4.8, 7.2)
+		local cf, sz = clone:GetBoundingBox(); center = cf.Position; bodyH = math.clamp(sz.Y, 4.8, 7.2)
 	end
 	cam.FieldOfView = 36
 	local dist = ((bodyH * 0.56) / math.tan(math.rad(18))) * zoom
@@ -144,18 +140,22 @@ function M.fitViewport(root: Frame, sc: UIScale, hdr: Frame, hDiv: Frame?, nav: 
 	local cam = workspace.CurrentCamera
 	if not cam then return end
 	local vp = cam.ViewportSize
-	local s = math.clamp(math.min(vp.X / 1280, vp.Y / 720), 0.56, 1.12)
-	sc.Scale = s; root.Size = UDim2.fromScale(1 / s, 1 / s)
-	local sy = math.max(64, math.ceil((GuiService:GetGuiInset().Y + 12) / s))
-	hdr.Position = UDim2.fromOffset(32, sy)
-	if hDiv then hDiv.Position = UDim2.fromOffset(32, sy + 60) end
-	nav.Position = UDim2.fromOffset(32, sy + 66)
-	views.Position = UDim2.fromOffset(32, sy + 122)
-	views.Size = UDim2.new(1, -64, 1, -(sy + 186))
-	views.ClipsDescendants = true
 	local mob = vp.X < vp.Y
-	grid.Size = mob and UDim2.new(1, 0, 0.78, 0) or UDim2.new(0.54, 0, 1, 0)
-	acCard.Size = mob and UDim2.new(1, 0, 0, 86) or UDim2.new(0.41, 0, 0, 90)
+	local s = mob and math.clamp(vp.X / 540, 0.42, 0.92) or math.clamp(math.min(vp.X / 1280, vp.Y / 720), 0.56, 1.12)
+	sc.Scale = s; root.Size = UDim2.fromScale(1 / s, 1 / s)
+	local pad = mob and 18 or 32
+	local sy = math.max(60, math.ceil((GuiService:GetGuiInset().Y + 10) / s))
+	hdr.Position = UDim2.fromOffset(pad, sy)
+	if hDiv then hDiv.Position = UDim2.fromOffset(pad, sy + 60) end
+	nav.Position = UDim2.fromOffset(pad, sy + 64)
+	views.Position = UDim2.fromOffset(pad, sy + 118)
+	views.Size = UDim2.new(1, -pad * 2, 1, -(sy + 178))
+	views.ClipsDescendants = true
+	grid.Position = mob and UDim2.new(0, 0, 0.46, 0) or UDim2.fromOffset(0, 0)
+	grid.Size = mob and UDim2.new(1, 0, 0.41, 0) or UDim2.new(0.54, 0, 1, 0)
+	acCard.AnchorPoint = Vector2.new(mob and 0 or 1, 1)
+	acCard.Position = UDim2.new(mob and 0 or 1, 0, 1, 0)
+	acCard.Size = mob and UDim2.new(1, 0, 0, 74) or UDim2.new(0.41, 0, 0, 90)
 end
 
 function M.bindCardHovers(grid: Frame)
