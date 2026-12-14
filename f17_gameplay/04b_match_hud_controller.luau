@@ -78,6 +78,15 @@ player:GetAttributeChangedSignal("IsSprinting"):Connect(function()
 	end
 end)
 
+local function restoreGameplayCamera()
+	local cam = workspace.CurrentCamera
+	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if cam then
+		cam.CameraType = Enum.CameraType.Custom
+		if hum then cam.CameraSubject = hum end
+	end
+end
+
 local function toggleMenu()
 	local pg = player:FindFirstChildOfClass("PlayerGui")
 	local mainUi = pg and pg:FindFirstChild("GridironUI")
@@ -86,16 +95,31 @@ local function toggleMenu()
 	if root and root:IsA("GuiObject") then
 		root.Visible = not root.Visible
 		if ph and ph:IsA("GuiObject") then ph.Visible = not root.Visible end
+		if not root.Visible then restoreGameplayCamera() end
 	end
 end
 
 local camLocked = false
-local function toggleCamLock()
-	camLocked = not camLocked
-	UIS.MouseBehavior = camLocked and Enum.MouseBehavior.LockCenter or Enum.MouseBehavior.Default
+local camBtn = mob:WaitForChild("CamBtn") :: TextButton
+local function applyCamLock()
+	if not isTouch then
+		UIS.MouseBehavior = camLocked and Enum.MouseBehavior.LockCenter or Enum.MouseBehavior.Default
+	end
+	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if hum then
+		hum.CameraOffset = camLocked and Vector3.new(1.5, 0.25, 0) or Vector3.zero
+	end
 	local cap = kb:FindFirstChild("BindCamLock") and kb.BindCamLock:FindFirstChild("KeyCap") :: TextLabel?
 	if cap then cap.BackgroundColor3 = camLocked and Color3.fromHex("#FACC15") or Color3.fromHex("#F8FAFC") end
+	local st = camBtn:FindFirstChildOfClass("UIStroke")
+	if st then st.Color = camLocked and Color3.fromHex("#FACC15") or Color3.fromHex("#94A3B8") end
 end
+
+local function toggleCamLock()
+	camLocked = not camLocked
+	applyCamLock()
+end
+player.CharacterAdded:Connect(function() task.defer(applyCamLock) end)
 
 local function fireCatch()
 	local r = ReplicatedStorage:FindFirstChild("MatchAction", true)
@@ -113,7 +137,7 @@ local spBtn = mob:WaitForChild("SprintBtn") :: TextButton
 spBtn.InputBegan:Connect(function() player:SetAttribute("MobileSprint", true) end)
 spBtn.InputEnded:Connect(function() player:SetAttribute("MobileSprint", false) end)
 ;(mob:WaitForChild("CatchBtn") :: TextButton).MouseButton1Click:Connect(fireCatch)
-;(mob:WaitForChild("CamBtn") :: TextButton).MouseButton1Click:Connect(toggleCamLock)
+camBtn.MouseButton1Click:Connect(toggleCamLock)
 ;(mob:WaitForChild("MenuBtn") :: TextButton).MouseButton1Click:Connect(toggleMenu)
 ]=]
 ctrl.Parent = gui

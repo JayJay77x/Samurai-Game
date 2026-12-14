@@ -1,7 +1,6 @@
 -- f17_gameplay/01a_data_profile_schema.luau
--- Edit-mode idempotent chunk (<8KB): creates persistence remotes and installs
--- ServerScriptService.DataProfileSchema for GridironPlayerProfile_v2 field preservation,
--- client-patch allowlist/sanitization, and Player attribute syncing.
+-- Edit-mode idempotent chunk (<8KB): creates hub/record remotes, removes stale top-level
+-- DataManager, and upgrades ServerScriptService.DataSystems.ProfileTemplate with Appearance.
 
 local RS = game:GetService("ReplicatedStorage")
 local SSS = game:GetService("ServerScriptService")
@@ -14,129 +13,143 @@ local function ensure(parent: Instance, cls: string, name: string): Instance
 	local i = Instance.new(cls); i.Name = name; i.Parent = parent; return i
 end
 
-ensure(RS, "RemoteFunction", "GetPlayerProfile")
-ensure(RS, "RemoteFunction", "SavePlayerProfile")
-ensure(RS, "RemoteEvent", "PlayerProfileLoaded")
-ensure(RS, "RemoteEvent", "PlayerProfileSaved")
-ensure(RS, "RemoteEvent", "PlayerRecordUpdated")
-ensure(RS, "RemoteEvent", "BuildGateRejected")
-ensure(SS, "BindableEvent", "RecordMatchResult")
-
-local old = SSS:FindFirstChild("DataProfileSchema")
-if old then old:Destroy() end
-
-local mod = Instance.new("ModuleScript")
-mod.Name = "DataProfileSchema"
-mod.Source = [=[
-local Http = game:GetService("HttpService")
-local S = {}
-
--- Server-owned keys that client SavePlayerProfile patches can never set inside ActiveBuild.
-local BLOCKED = {
-	currency = true, coins = true, cash = true, vc = true, gems = true,
-	unlocks = true, unlocked = true, inventory = true, owned = true,
-	ratings = true, rating = true, ovr = true, overall = true,
-	wins = true, losses = true, record = true, rep = true, xp = true, rank = true, mmr = true, elo = true,
-}
-
-S.CLIENT_FIELDS = {
-	"HasBuild", "ActiveBuild", "SkinTone", "Hair", "HairColor",
-	"FacialHair", "FacialHairColor", "EquippedOutfit", "EquippedGear",
-}
-
-function S.DefaultProfile()
-	return {
-		Wins = 0, Losses = 0, HasBuild = false, ActiveBuild = nil,
-		SkinTone = { 198, 146, 110 },
-		Hair = "DreadsFreeformLocs", HairColor = { 24, 20, 18 },
-		FacialHair = "None", FacialHairColor = { 24, 20, 18 },
-		EquippedOutfit = "GDStarterWhite",
-		EquippedGear = {
-			Helmet = "", Facemask = "", Visor = "",
-			LeftArm = "", RightArm = "", LeftGlove = "", RightGlove = "",
-			LeftLeg = "", RightLeg = "", Socks = "GDCrewWhite", Cleats = "GDCleatWhite",
-		},
-	}
+for _, stale in ipairs({ "DataManager", "DataProfileSchema" }) do
+	local f = SSS:FindFirstChild(stale); if f then f:Destroy() end
 end
 
-function S.ToC3(v: any, fb: Color3): Color3
-	if typeof(v) == "Color3" then return v end
-	if type(v) == "table" and type(v[1]) == "number" then
-		return Color3.fromRGB(math.clamp(math.round(v[1]), 0, 255), math.clamp(math.round(v[2] or 0), 0, 255), math.clamp(math.round(v[3] or 0), 0, 255))
-	end
-	return fb
-end
+for _, r in ipairs({
+	{ RS, "RemoteFunction", "GetPlayerProfile" }, { RS, "RemoteFunction", "SavePlayerProfile" },
+	{ RS, "RemoteFunction", "CheckBuildGate" }, { RS, "RemoteEvent", "PlayerProfileLoaded" },
+	{ RS, "RemoteEvent", "PlayerProfileSaved" }, { RS, "RemoteEvent", "PlayerRecordUpdated" },
+	{ RS, "RemoteEvent", "BuildGateRejected" }, { SS, "BindableEvent", "RecordMatchResult" },
+}) do ensure(r[1], r[2], r[3]) end
 
-function S.ToRGB(v: any, fb: { number }): { number }
+local dsFolder = ensure(SSS, "Folder", "DataSystems")
+local oldTpl = dsFolder:FindFirstChild("ProfileTemplate")
+if oldTpl then oldTpl:Destroy() end
+
+local tpl = Instance.new("ModuleScript")
+tpl.Name = "ProfileTemplate"
+tpl.Source = [=[
+local RS = game:GetService("ReplicatedStorage")
+local Positions = require(RS:WaitForChild("Config"):WaitForChild("Positions"))
+
+local T = { VERSION = 2, MAX_COINS = 10000000, MAX_XP = 100000000, MAX_ATTR = 99, MIN_ATTR = 1 }
+local EQUIP_SLOTS = { "Helmet", "Jersey", "Cleats", "Gloves", "ShoulderPads", "Accessory" }
+local GEAR_SLOTS = { Helmet = "", Facemask = "", Visor = "", LeftArm = "", RightArm = "", LeftGlove = "", RightGlove = "", LeftLeg = "", RightLeg = "", Socks = "GDCrewWhite", Cleats = "GDCleatWhite" }
+local STAT_KEYS = { "GamesPlayed", "Wins", "Losses", "PassingYards", "PassingTDs", "Interceptions", "Receptions", "ReceivingYards", "ReceivingTDs", "RushYards", "RushTDs", "Tackles", "Sacks", "InterceptionsDef", "PassBreakups", "FirstDowns", "FieldGoals", "Punts", "FumblesRecovered" }
+
+local function clampInt(v, lo, hi) return math.clamp(math.floor((tonumber(v) or 0) + 0.5), lo, hi) end
+function T.EquipmentSlots() return EQUIP_SLOTS end
+function T.StatKeys() return STAT_KEYS end
+
+function T.ToRGB(v, fb)
 	if typeof(v) == "Color3" then return { math.round(v.R * 255), math.round(v.G * 255), math.round(v.B * 255) } end
-	if type(v) == "table" and type(v[1]) == "number" then
-		return { math.clamp(math.round(v[1]), 0, 255), math.clamp(math.round(v[2] or 0), 0, 255), math.clamp(math.round(v[3] or 0), 0, 255) }
-	end
+	if type(v) == "table" and type(v[1]) == "number" then return { clampInt(v[1], 0, 255), clampInt(v[2] or 0, 0, 255), clampInt(v[3] or 0, 0, 255) } end
 	return fb
 end
 
-function S.CleanBuild(raw: any, depth: number?): any
-	if type(raw) ~= "table" or (depth or 0) > 3 then return nil end
-	local out, n = {}, 0
-	for k, v in pairs(raw) do
-		if type(k) == "string" and not BLOCKED[string.lower(k)] and n < 24 then
-			local tv = type(v)
-			if tv == "string" and #v <= 64 then out[k] = v; n += 1
-			elseif tv == "number" and v == v and math.abs(v) < 1e6 then out[k] = v; n += 1
-			elseif tv == "boolean" then out[k] = v; n += 1
-			elseif tv == "table" then
-				local sub = S.CleanBuild(v, (depth or 0) + 1)
-				if sub then out[k] = sub; n += 1 end
-			end
-		end
-	end
-	return if n > 0 then out else nil
+function T.ToColor3(v, fb)
+	if typeof(v) == "Color3" then return v end
+	if type(v) == "table" and type(v[1]) == "number" then return Color3.fromRGB(clampInt(v[1], 0, 255), clampInt(v[2] or 0, 0, 255), clampInt(v[3] or 0, 0, 255)) end
+	return fb
 end
 
--- Preserves all unknown/server-owned fields from GridironPlayerProfile_v2 (currency, unlocks, ratings, etc.)
-function S.MergeProfile(raw: any)
-	local p = if type(raw) == "table" then table.clone(raw) else {}
-	local def = S.DefaultProfile()
-	p.Wins = math.max(0, math.floor(tonumber(p.Wins) or 0))
-	p.Losses = math.max(0, math.floor(tonumber(p.Losses) or 0))
-	p.ActiveBuild = if type(p.ActiveBuild) == "table" and next(p.ActiveBuild) ~= nil then p.ActiveBuild else nil
-	p.HasBuild = (p.ActiveBuild ~= nil) or (p.HasBuild == true)
-	p.SkinTone = S.ToRGB(p.SkinTone, def.SkinTone)
-	p.Hair = if type(p.Hair) == "string" then p.Hair else def.Hair
-	p.HairColor = S.ToRGB(p.HairColor, def.HairColor)
-	p.FacialHair = if type(p.FacialHair) == "string" then p.FacialHair else def.FacialHair
-	p.FacialHairColor = S.ToRGB(p.FacialHairColor, def.FacialHairColor)
-	p.EquippedOutfit = if type(p.EquippedOutfit) == "string" and #p.EquippedOutfit > 0 then p.EquippedOutfit else def.EquippedOutfit
-	local gear = table.clone(def.EquippedGear)
-	if type(p.EquippedGear) == "table" then
-		for k in pairs(gear) do if type(p.EquippedGear[k]) == "string" then gear[k] = p.EquippedGear[k] end end
-	end
-	p.EquippedGear = gear
+function T.DefaultAppearance()
+	return { SkinTone = { 198, 146, 110 }, Hair = "DreadsFreeformLocs", HairColor = { 24, 20, 18 }, FacialHair = "None", FacialHairColor = { 24, 20, 18 }, EquippedOutfit = "GDStarterWhite", EquippedGear = table.clone(GEAR_SLOTS) }
+end
+
+function T.Get(playerName)
+	local phys = Positions.GetPhysical("QB")
+	local p = {
+		Version = T.VERSION, PlayerName = playerName or "Athlete", Position = "QB", Build = "PocketPasser",
+		OverallRating = 65, Attributes = Positions.MakeAttributeSet("QB", 65, nil, 25, 99),
+		HeightInches = phys.height[3], WeightLbs = phys.weight[3],
+		XP = 0, Level = 1, SkillPoints = 3, Coins = 500, IsNew = true,
+		OwnedItems = {}, Badges = {}, Equipment = {}, CareerStats = {}, MatchHistory = {},
+		Appearance = T.DefaultAppearance(), Settings = { Music = true, SFX = true }, CreatedAt = os.time(), LastSaved = 0,
+	}
+	for _, k in ipairs(STAT_KEYS) do p.CareerStats[k] = 0 end
+	for _, s in ipairs(EQUIP_SLOTS) do p.Equipment[s] = "Default" end
 	return p
 end
 
-function S.SyncAttrs(pl: Player, p: any)
-	local hb = p.HasBuild == true
-	pl:SetAttribute("Wins", p.Wins); pl:SetAttribute("Losses", p.Losses)
-	pl:SetAttribute("HasBuild", hb); pl:SetAttribute("HasGridironBuild", hb)
-	pl:SetAttribute("SkinTone", S.ToC3(p.SkinTone, Color3.fromRGB(198, 146, 110)))
-	pl:SetAttribute("EquippedHair", p.Hair)
-	pl:SetAttribute("EquippedHairColor", S.ToC3(p.HairColor, Color3.fromRGB(24, 20, 18)))
-	pl:SetAttribute("EquippedFacialHair", p.FacialHair)
-	pl:SetAttribute("EquippedFacialHairColor", S.ToC3(p.FacialHairColor, Color3.fromRGB(24, 20, 18)))
-	pl:SetAttribute("EquippedOutfit", p.EquippedOutfit)
-	local okG, gj = pcall(Http.JSONEncode, Http, p.EquippedGear)
-	if okG then pl:SetAttribute("EquippedGearJSON", gj) end
-	if p.ActiveBuild then
-		local okB, bj = pcall(Http.JSONEncode, Http, p.ActiveBuild)
-		if okB then pl:SetAttribute("ActiveBuildJSON", bj) end
-	else
-		pl:SetAttribute("ActiveBuildJSON", nil)
+function T.Migrate(d)
+	if type(d) ~= "table" then return nil end
+	if (tonumber(d.Version) or 1) < 2 then
+		d.SkillPoints = d.SkillPoints or 3; d.Level = d.Level or 1
+		d.MatchHistory = d.MatchHistory or {}; d.Settings = d.Settings or { Music = true, SFX = true }
+		if type(d.CareerStats) == "table" and d.CareerStats.InterceptionsDef == nil then d.CareerStats.InterceptionsDef = 0 end
+		d.IsNew = true; d.OwnedItems = d.OwnedItems or {}; d.Version = 2
 	end
+	return d
 end
 
-return S
-]=]
-mod.Parent = SSS
+function T.Sanitize(data, playerName)
+	local d = T.Migrate(data)
+	if type(d) ~= "table" then return T.Get(playerName) end
+	d.PlayerName = tostring(d.PlayerName or playerName or "Athlete")
+	if #d.PlayerName < 1 or #d.PlayerName > 24 then d.PlayerName = playerName or "Athlete" end
+	d.Position = Positions.IsValid(d.Position) and d.Position or "QB"
+	local def = Positions.Definitions[d.Position]
+	d.Build = def.builds[d.Build] and d.Build or (d.Position == "QB" and "PocketPasser" or next(def.builds))
+	local phys = Positions.GetPhysical(d.Position)
+	if phys then d.HeightInches = clampInt(d.HeightInches, phys.height[1], phys.height[2]); d.WeightLbs = clampInt(d.WeightLbs, phys.weight[1], phys.weight[2]) end
+	local attrs = {}
+	for a in pairs(Positions.AttributeMeta) do attrs[a] = clampInt(d.Attributes and d.Attributes[a], T.MIN_ATTR, T.MAX_ATTR) end
+	d.Attributes = attrs
+	d.XP = clampInt(d.XP, 0, T.MAX_XP); d.Level = clampInt(d.Level, 1, 99)
+	d.SkillPoints = clampInt(d.SkillPoints, 0, 999); d.Coins = clampInt(d.Coins, 0, T.MAX_COINS)
+	d.OverallRating = clampInt(d.OverallRating, 25, 99); d.IsNew = d.IsNew ~= false
 
-print("[f17_gameplay 01a] Installed DataProfileSchema + remotes.")
+	local owned, oc = {}, 0
+	if type(d.OwnedItems) == "table" then
+		for id in pairs(d.OwnedItems) do if oc >= 200 then break end; if type(id) == "string" and #id <= 48 then owned[id] = true; oc += 1 end end
+	end
+	d.OwnedItems = owned
+
+	local badges = {}
+	if type(d.Badges) == "table" then
+		for _, b in ipairs(d.Badges) do if type(b) == "table" and type(b.id) == "string" and #b.id <= 48 then table.insert(badges, { id = b.id, tier = clampInt(b.tier, 1, 4) }) end end
+	end
+	d.Badges = badges
+
+	local eq = {}
+	for _, s in ipairs(EQUIP_SLOTS) do local v = d.Equipment and d.Equipment[s]; eq[s] = (type(v) == "string" and #v <= 48) and v or "Default" end
+	d.Equipment = eq
+
+	local stats = {}
+	for _, k in ipairs(STAT_KEYS) do stats[k] = clampInt(d.CareerStats and d.CareerStats[k], 0, 1000000) end
+	d.CareerStats = stats
+
+	local hist = {}
+	if type(d.MatchHistory) == "table" then
+		for i, h in ipairs(d.MatchHistory) do
+			if i > 10 then break end
+			if type(h) == "table" then table.insert(hist, { Mode = tostring(h.Mode or "2v2"), Score = clampInt(h.Score, 0, 999), OppScore = clampInt(h.OppScore, 0, 999), Won = h.Won == true, XP = clampInt(h.XP, 0, 100000), Coins = clampInt(h.Coins, 0, 100000), Time = clampInt(h.Time, 0, os.time() + 60) }) end
+		end
+	end
+	d.MatchHistory = hist
+
+	local defA, rawA, gear = T.DefaultAppearance(), (type(d.Appearance) == "table" and d.Appearance or {}), table.clone(GEAR_SLOTS)
+	if type(rawA.EquippedGear) == "table" then
+		for k in pairs(gear) do if type(rawA.EquippedGear[k]) == "string" and #rawA.EquippedGear[k] <= 48 then gear[k] = rawA.EquippedGear[k] end end
+	end
+	d.Appearance = {
+		SkinTone = T.ToRGB(rawA.SkinTone, defA.SkinTone),
+		Hair = (type(rawA.Hair) == "string" and #rawA.Hair <= 48) and rawA.Hair or defA.Hair,
+		HairColor = T.ToRGB(rawA.HairColor, defA.HairColor),
+		FacialHair = (type(rawA.FacialHair) == "string" and #rawA.FacialHair <= 48) and rawA.FacialHair or defA.FacialHair,
+		FacialHairColor = T.ToRGB(rawA.FacialHairColor, defA.FacialHairColor),
+		EquippedOutfit = (type(rawA.EquippedOutfit) == "string" and #rawA.EquippedOutfit > 0 and #rawA.EquippedOutfit <= 48) and rawA.EquippedOutfit or defA.EquippedOutfit,
+		EquippedGear = gear,
+	}
+	if type(d.Settings) ~= "table" then d.Settings = {} end
+	d.Settings.Music = d.Settings.Music ~= false; d.Settings.SFX = d.Settings.SFX ~= false; d.Version = T.VERSION
+	return d
+end
+
+return T
+]=]
+tpl.Parent = dsFolder
+print("[f17_gameplay 01a] Upgraded DataSystems.ProfileTemplate + remotes.")

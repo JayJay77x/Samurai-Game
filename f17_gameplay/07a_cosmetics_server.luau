@@ -1,14 +1,9 @@
--- f17_gameplay/07_cosmetics_wiring_and_apply.luau
--- Edit-mode idempotent chunk (<8KB): upgrades CosmeticsServer with DataManager persistence
--- and applies real layered GDStarterWhite clothing to StarterCharacter & showcase rig.
+-- f17_gameplay/07a_cosmetics_server.luau
+-- Edit-mode idempotent chunk (<8KB): upgrades CosmeticsServer onto DataSystems.DataManager
+-- with ownership checks on priced outfits/gear and ProfileLoaded re-apply on join.
 
 local RS = game:GetService("ReplicatedStorage")
 local SSS = game:GetService("ServerScriptService")
-local SP = game:GetService("StarterPlayer")
-
-local root = RS:WaitForChild("GridironCosmetics")
-local outfitsF = root:WaitForChild("Outfits")
-local hairsF = root:FindFirstChild("Hairs")
 
 for _, d in ipairs({ { "RemoteFunction", "GetFreeCosmetics" }, { "RemoteEvent", "EquipCosmetic" } }) do
 	local ex = RS:FindFirstChild(d[2])
@@ -37,7 +32,8 @@ local GearUtil = require(root:WaitForChild("GearUtil"))
 local CatalogMeta = require(root:WaitForChild("CatalogMeta"))
 local hMod = root:FindFirstChild("HairEquipUtil")
 local HairUtil = if hMod and hMod:IsA("ModuleScript") then require(hMod) else nil
-local dmMod = SSS:FindFirstChild("DataManager")
+local dsF = SSS:FindFirstChild("DataSystems")
+local dmMod = dsF and dsF:FindFirstChild("DataManager")
 local DM = if dmMod and dmMod:IsA("ModuleScript") then require(dmMod) else nil
 
 local getRem = RS:WaitForChild("GetFreeCosmetics") :: RemoteFunction
@@ -49,11 +45,19 @@ local function resolveOutfit(id: string): Instance?
 	return outfitsF:FindFirstChild(m) or outfitsF:FindFirstChild(CatalogMeta.DefaultOutfit)
 end
 
+local function isOwned(pl: Player, item: Instance?): boolean
+	if not item then return false end
+	local price = tonumber(item:GetAttribute("Price")) or 0
+	if price <= 0 or item:GetAttribute("IsFree") == true then return true end
+	local prof = DM and DM.GetProfile(pl)
+	return prof ~= nil and type(prof.OwnedItems) == "table" and prof.OwnedItems[item.Name] == true
+end
+
 local function applyAll(pl: Player, ch: Instance)
 	local sk = pl:GetAttribute("SkinTone")
 	if typeof(sk) == "Color3" then SkinToneUtil.SetSkinTone(ch, sk, true) else SkinToneUtil.SyncFaceParts(ch) end
 	local of = resolveOutfit(tostring(pl:GetAttribute("EquippedOutfit") or CatalogMeta.DefaultOutfit))
-	if of then OutfitUtil.ApplyOutfit(ch, of) end
+	if of and isOwned(pl, of) then OutfitUtil.ApplyOutfit(ch, of) end
 	local sh = tostring(pl:GetAttribute("EquippedHair") or "")
 	if HairUtil and sh ~= "" then
 		local hc = pl:GetAttribute("EquippedHairColor")
@@ -102,54 +106,38 @@ eqRem.OnServerEvent:Connect(function(pl: Player, a1: any, a2: any, a3: any)
 	local ch, low = pl.Character, string.lower(cat)
 	if low == "skintone" and typeof(col) == "Color3" then
 		pl:SetAttribute("SkinTone", col); if ch then SkinToneUtil.SetSkinTone(ch, col, true) end
-		if DM then DM.Update(pl, { SkinTone = col }) end
+		if DM then DM.ApplyClientPatch(pl, { SkinTone = col }) end
 	elseif low == "hair" then
 		local v = (string.lower(id) == "none") and "" or id
 		pl:SetAttribute("EquippedHair", v); if col then pl:SetAttribute("EquippedHairColor", col) end
 		if ch and HairUtil then HairUtil.EquipHair(ch, v, col) end
-		if DM then DM.Update(pl, { Hair = v, HairColor = col }) end
+		if DM then DM.ApplyClientPatch(pl, { Hair = v, HairColor = col }) end
 	elseif low == "facialhair" then
 		pl:SetAttribute("EquippedFacialHair", id)
-		if DM then DM.Update(pl, { FacialHair = id, FacialHairColor = col }) end
+		if DM then DM.ApplyClientPatch(pl, { FacialHair = id, FacialHairColor = col }) end
 	elseif low == "outfit" or low == "clothes" then
 		local of = resolveOutfit(id)
-		if of then
+		if of and isOwned(pl, of) then
 			pl:SetAttribute("EquippedOutfit", of.Name); if ch then OutfitUtil.ApplyOutfit(ch, of) end
-			if DM then DM.Update(pl, { EquippedOutfit = of.Name }) end
+			if DM then DM.ApplyClientPatch(pl, { EquippedOutfit = of.Name }) end
 		end
 	elseif low == "gear" and slot ~= "" then
-		if ch then GearUtil.ApplySlot(ch, slot, id) end
-		if DM then DM.Update(pl, { EquippedGear = { [slot] = id } }) end
+		local gi = (id == "") and nil or (gearF and gearF:FindFirstChild(id))
+		if id == "" or isOwned(pl, gi) then
+			if ch then GearUtil.ApplySlot(ch, slot, id) end
+			if DM then DM.ApplyClientPatch(pl, { EquippedGear = { [slot] = id } }) end
+		end
 	end
 end)
 
 Players.PlayerAdded:Connect(function(p)
 	p.CharacterAdded:Connect(function(c) task.defer(applyAll, p, c) end)
+	p:GetAttributeChangedSignal("ProfileLoaded"):Connect(function()
+		if p:GetAttribute("ProfileLoaded") == true and p.Character then applyAll(p, p.Character) end
+	end)
 	if p.Character then applyAll(p, p.Character) end
 end)
 Players.PlayerRemoving:Connect(function(p) lastAct[p.UserId] = nil end)
 ]=]
 srv.Parent = SSS
-
-local function freshRequire(m: Instance?)
-	if not (m and m:IsA("ModuleScript")) then return nil end
-	local t = m:Clone(); local ok, r = pcall(require, t); t:Destroy()
-	return if ok then r else nil
-end
-
-local OutfitUtil = freshRequire(root:FindFirstChild("OutfitUtil"))
-local HairUtil = freshRequire(root:FindFirstChild("HairEquipUtil"))
-local starter = outfitsF:FindFirstChild("GDStarterWhite")
-assert(OutfitUtil and starter, "[f17_gameplay 07] Run 05a-06b first.")
-
-for _, e in ipairs({ { SP:FindFirstChild("StarterCharacter"), "StarterCharacter" }, { workspace:FindFirstChild("football player rig 2"), "football player rig 2" } }) do
-	if e[1] then
-		OutfitUtil.ApplyOutfit(e[1], starter)
-		if HairUtil and hairsF and hairsF:FindFirstChild("DreadsFreeformLocs") then
-			HairUtil.EquipHair(e[1], "DreadsFreeformLocs", Color3.fromRGB(24, 20, 18))
-		end
-		local l = e[1]:FindFirstChild("GDLayeredOutfit")
-		print(string.format("[f17_gameplay 07] Applied GDStarterWhite to %s (%d parts).", e[2], l and #l:GetChildren() or 0))
-	end
-end
-print("[f17_gameplay 07] CosmeticsServer upgraded & fitted GDStarterWhite applied.")
+print("[f17_gameplay 07a] Upgraded CosmeticsServer onto DataSystems.DataManager.")
