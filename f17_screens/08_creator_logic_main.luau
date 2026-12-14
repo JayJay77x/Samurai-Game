@@ -37,6 +37,7 @@ function M.mount(cv:Frame, onChange:(any)->(), onDone:(any)->())
 		local sk,hn,hc = D.SKINS[st.skinIdx],hairList[st.hairIdx] or "NONE",D.HAIR_COLORS[st.hairColIdx]
 		return {ActiveBuild={Position=st.pos.id,Build=st.style.key,HeightInches=st.h,WeightLbs=st.w,WingspanInches=st.ws,BodyType=st.bodyType,PotentialAttributes=st.stats},SkinTone=sk.n,Hair=hn,HairColor={hc.R,hc.G,hc.B},pos=st.pos.id,style=st.style.name,ovr=pts.potentialOVR,badgeTotal=counts.Total or 0}
 	end
+	local syncStage = R.bindStageVis(cv)
 	local function syncRigs()
 		local sk,hn,hc,bc = D.SKINS[st.skinIdx],hairList[st.hairIdx] or "NONE",D.HAIR_COLORS[st.hairColIdx],D.BROWS[st.browIdx].col
 		local wm,stage = pVp:FindFirstChild("WorldModel"),workspace:FindFirstChild("GridironShowcaseStage")
@@ -44,6 +45,7 @@ function M.mount(cv:Frame, onChange:(any)->(), onDone:(any)->())
 		S4.applyLookToModel(stage and stage:FindFirstChild("ShowcaseRig"),sk.c,hn,hc,bc)
 		S4.applyLookToModel(Players.LocalPlayer and Players.LocalPlayer.Character,sk.c,hn,hc,bc)
 		S4.fireLookRemotes(sk.n,sk.c,hn,hc)
+		syncStage()
 	end
 	local function emit() onChange(buildPatch()) end
 

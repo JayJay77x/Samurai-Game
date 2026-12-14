@@ -58,6 +58,41 @@ function M.calcBadges(st: any, caps: { [string]: number }): { counts: { [string]
 	return { counts = { Passing = 0, Receiving = 0, ["Ball Carrier"] = 0, Defense = 0, Physicals = 0, Total = 0 } }
 end
 
+function M.bindStageVis(cv: Frame)
+	local function apply()
+		local hide = cv.Visible
+		local stg = workspace:FindFirstChild("GridironShowcaseStage")
+		local rig = stg and stg:FindFirstChild("ShowcaseRig")
+		if rig then
+			for _, d in ipairs(rig:GetDescendants()) do
+				if d:IsA("BasePart") then d.LocalTransparencyModifier = hide and 1 or 0
+				elseif d:IsA("BillboardGui") or d:IsA("SurfaceGui") or d:IsA("Light") then d.Enabled = not hide end
+			end
+		end
+		if hide then
+			local views = cv.Parent
+			local root = views and views.Parent
+			local nav = root and root:FindFirstChild("NavBar")
+			if nav then
+				for _, b in ipairs(nav:GetChildren()) do
+					if b:IsA("TextButton") and string.sub(b.Name, 1, 4) == "Tab_" then
+						local on = (b.Name == "Tab_MYPLAYER")
+						b.BackgroundColor3 = Color3.fromHex(on and "#FFFFFF" or "#0E1420")
+						b.BackgroundTransparency = on and 0 or 0.14
+						b.TextColor3 = Color3.fromHex(on and "#090D16" or "#CBD5E1")
+					end
+				end
+			end
+		end
+	end
+	cv:GetPropertyChangedSignal("Visible"):Connect(apply)
+	local stg = workspace:FindFirstChild("GridironShowcaseStage")
+	if stg then stg.DescendantAdded:Connect(function() if cv.Visible then task.defer(apply) end end) end
+	workspace.ChildAdded:Connect(function(ch) if ch.Name == "GridironShowcaseStage" then task.defer(apply) end end)
+	apply()
+	return apply
+end
+
 return M
 ]=]
 
