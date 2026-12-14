@@ -112,7 +112,7 @@ end
 
 local publishedGroup = [==[
 -- BEGIN f17_pro published groups
-if not IS_STUDIO and list and not direction then
+if not IS_STUDIO and list and not (target == "juke" and direction) then
 	local published = {}
 	for _, name in list do
 		if proHasAsset(name) then table.insert(published, name) end

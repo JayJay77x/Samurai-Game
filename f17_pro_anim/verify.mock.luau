@@ -396,6 +396,7 @@ local function verify(builderDir, parkInstalled)
 	folder.JukeLeft:SetAttribute("AssetId", "")
 	for _ = 1, 20 do
 		assert(live.Resolve("Catch") == "OneHandCatch")
+		assert(live.Resolve("Catch", "Left") == "OneHandCatch")
 		assert(live.Resolve("TDCelebration") == "Griddy")
 		assert(live.Resolve("Juke") == "JukeRight")
 		assert(live.Resolve("Juke", "Left") == "JukeLeft")
