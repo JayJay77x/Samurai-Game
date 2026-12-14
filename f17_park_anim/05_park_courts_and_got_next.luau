@@ -38,7 +38,7 @@ local function decorate(pad, courtId, team, slot, supportY)
 		if d:IsA("BillboardGui") or (d:IsA("SurfaceGui") and d.Name ~= "GotNextMark") or d:IsA("Light") then
 			d.Enabled = false
 		elseif d:IsA("ProximityPrompt") then
-			d.RequiresLineOfSight = true
+			d.RequiresLineOfSight = false
 		end
 	end
 	local face = upsert(pad, "SurfaceGui", "GotNextMark")
