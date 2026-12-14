@@ -3,17 +3,43 @@ local sg = game:GetService("StarterGui")
 local sm = workspace:FindFirstChild("GridironShowcaseStage")
 if sm and sm:IsA("Model") then
 	sm.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+	for _, d in ipairs(sm:GetDescendants()) do if d:IsA("Model") then d.ModelStreamingMode = Enum.ModelStreamingMode.Persistent end end
 	local sr = sm:FindFirstChild("ShowcaseRig", true)
-	local h = sr and sr:IsA("Model") and (sr:FindFirstChild("HumanoidRootPart") or sr.PrimaryPart)
-	if h and h:IsA("BasePart") and h.CFrame.LookVector.Z < 0 then sr:PivotTo(sr:GetPivot() * CFrame.Angles(0, math.pi, 0)) end
+	if sr and sr:IsA("Model") then
+		local mk = sm:FindFirstChild("CameraMarkers")
+		local cp = (mk and (mk:FindFirstChild("Cam_Home") or mk:FindFirstChild("CameraPart"))) or sm:FindFirstChild("Cam_Home", true)
+		local camPos = (cp and cp:IsA("BasePart")) and cp.Position or Vector3.new(-3.2, 223.3, 4010.8)
+		local rp = sr:GetPivot().Position
+		local yawOffset = math.rad(-8)
+		sr:PivotTo(CFrame.new(rp) * CFrame.Angles(0, math.atan2(camPos.X - rp.X, camPos.Z - rp.Z) + math.pi + yawOffset, 0))
+		local turfTopY, tf = 220.03, sm:FindFirstChild("TurfField", true)
+		if tf then
+			local top = tf:IsA("BasePart") and (tf.Position.Y + tf.Size.Y * 0.5) or -math.huge
+			if not tf:IsA("BasePart") then
+				for _, p in ipairs(tf:GetDescendants()) do if p:IsA("BasePart") then top = math.max(top, p.Position.Y + p.Size.Y * 0.5) end end
+			end
+			if top > -1e9 then turfTopY = top end
+		end
+		local hrp, minY = sr:FindFirstChild("HumanoidRootPart") or sr.PrimaryPart, math.huge
+		for _, fn in ipairs({ "LeftFoot", "RightFoot" }) do
+			local f = sr:FindFirstChild(fn, true)
+			if f and f:IsA("BasePart") then minY = math.min(minY, f.Position.Y - f.Size.Y * 0.5) end
+		end
+		if minY == math.huge and hrp and hrp:IsA("BasePart") then
+			for _, p in ipairs(sr:GetDescendants()) do
+				if p:IsA("BasePart") and (p.Position - hrp.Position).Magnitude <= 6.5 then minY = math.min(minY, p.Position.Y - p.Size.Y * 0.5) end
+			end
+		end
+		if minY < math.huge then sr:PivotTo(sr:GetPivot() + Vector3.new(0, (turfTopY + 0.01) - minY, 0)) end
+	end
 end
 local mods = sg:WaitForChild("GridironUI"):WaitForChild("GridironUIModules")
 local o = mods:FindFirstChild("StageAndViewport"); if o then o:Destroy() end
 
 local stageSrc = [=[
 local P, SP, UIS = game:GetService("Players"), game:GetService("StarterPlayer"), game:GetService("UserInputService")
-local RS, GS = game:GetService("RunService"), game:GetService("GuiService")
-local V3, U2, UO = Vector3.new, UDim2.new, UDim2.fromOffset
+local RS = game:GetService("RunService")
+local V3 = Vector3.new
 local M, camConn = {}, nil :: RBXScriptConnection?
 
 local function rigFront(m: Model): Vector3
@@ -85,9 +111,6 @@ local function findStageRig(stage: Instance): Model?
 		local m = stage:FindFirstChild(n, true)
 		if m and m:IsA("Model") then return m end
 	end
-	for _, d in ipairs(stage:GetDescendants()) do
-		if d:IsA("Model") and (d:FindFirstChildOfClass("Humanoid") or d:FindFirstChild("HumanoidRootPart")) then return d end
-	end
 	return nil
 end
 
@@ -109,8 +132,8 @@ local function computeStageCFrame(): CFrame?
 		local front = rigFront(rig)
 		local cr = (-front):Cross(Vector3.yAxis)
 		cr = (cr.Magnitude > 0.01) and cr.Unit or V3(-1, 0, 0)
-		local xs, ly = mob and 0 or 2.5, mob and -1.1 or 0.15
-		return CFrame.lookAt(pos + front * 10.5 - cr * (xs * 0.78) + V3(0, 0.8, 0), pos - cr * xs + V3(0, ly, 0))
+		local xs, ly = mob and 0 or 2.5, mob and -1.25 or 0.15
+		return CFrame.lookAt(pos + front * (mob and 11.4 or 10.5) - cr * (xs * 0.78) + V3(0, 0.7, 0), pos - cr * xs + V3(0, ly, 0))
 	end
 	return nil
 end
@@ -139,37 +162,9 @@ function M.setShowcaseCamera(active: boolean)
 	apply(); camConn = RS.RenderStepped:Connect(apply)
 end
 
-function M.fitViewport(root: Frame, sc: UIScale, hdr: Frame, hDiv: Frame?, nav: Frame, views: Frame, grid: Frame, ac: Frame)
-	local cam = workspace.CurrentCamera
-	if not cam then return end
-	local vp = cam.ViewportSize
-	local mob = vp.X < vp.Y
-	local s = mob and math.clamp(vp.X / 540, 0.42, 0.92) or math.clamp(math.min(vp.X / 1280, vp.Y / 720), 0.56, 1.12)
-	sc.Scale = s; root.Size = UDim2.fromScale(1 / s, 1 / s)
-	local pad, sy = mob and 18 or 32, math.max(60, math.ceil((GS:GetGuiInset().Y + 10) / s))
-	hdr.Position = UO(pad, sy)
-	if hDiv then hDiv.Position = UO(pad, sy + 60) end
-	nav.Position = UO(pad, sy + 64)
-	views.Position = UO(pad, sy + 118); views.Size = U2(1, -pad * 2, 1, -(sy + 178)); views.ClipsDescendants = false
-	grid.Position = mob and U2(0, 0, 0.46, 0) or UO(0, 0)
-	grid.Size = mob and U2(1, 0, 0.41, 0) or U2(0.54, 0, 1, 0)
-	ac.AnchorPoint = Vector2.new(mob and 0 or 1, 1)
-	ac.Position = U2(mob and 0 or 1, 0, 1, 0)
-	ac.Size = mob and U2(1, 0, 0, 74) or U2(0.41, 0, 0, 90)
-end
-
-function M.bindCardHovers(grid: Frame)
-	for _, c in ipairs(grid:GetChildren()) do
-		if c:IsA("TextButton") then
-			local st = c:FindFirstChildOfClass("UIStroke")
-			if st then
-				local bc, bt = st.Color, st.Thickness
-				c.MouseEnter:Connect(function() st.Color = Color3.fromHex("#FFFFFF"); st.Thickness = 2.2 end)
-				c.MouseLeave:Connect(function() st.Color = bc; st.Thickness = bt end)
-			end
-		end
-	end
-end
+local function rh() return require(script.Parent:WaitForChild("ResponsiveAndHover")) end
+function M.fitViewport(...) rh().fitViewport(...) end
+function M.bindCardHovers(grid: Frame) rh().bindCardHovers(grid) end
 
 return M
 ]=]
