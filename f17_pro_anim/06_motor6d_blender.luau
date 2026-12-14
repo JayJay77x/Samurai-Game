@@ -15,20 +15,39 @@ local function smooth(a)
 	return a * a * (3 - 2 * a)
 end
 
+local function cubicOut(a)
+	return 1 - (1 - a) ^ 3
+end
+
+local function bounceOut(a)
+	if a < 1 / 2.75 then return 7.5625 * a ^ 2 end
+	if a < 2 / 2.75 then return 7.5625 * (a - 1.5 / 2.75) ^ 2 + .75 end
+	if a < 2.5 / 2.75 then return 7.5625 * (a - 2.25 / 2.75) ^ 2 + .9375 end
+	return 7.5625 * (a - 2.625 / 2.75) ^ 2 + .984375
+end
+
+local function elasticOut(a)
+	if a == 0 or a == 1 then return a end
+	return 2 ^ (-10 * a) * math.sin((10 * a - .75) * (2 * math.pi / 3)) + 1
+end
+
 local function ease(pose, a)
-	if pose.EasingStyle == Easing.Constant then
-		return 0
+	local style, direction = pose.EasingStyle, pose.EasingDirection
+	if style == Easing.Constant then return 0 end
+	local curve
+	if style.Name == "CubicV2" then
+		curve = cubicOut
+	else
+		if style == Easing.Cubic then curve = cubicOut
+		elseif style == Easing.Bounce then curve = bounceOut
+		elseif style == Easing.Elastic then curve = elasticOut
+		else return a end
+		if direction == Direction.In then direction = Direction.Out
+		elseif direction == Direction.Out then direction = Direction.In end
 	end
-	if pose.EasingStyle == Easing.Cubic or pose.EasingStyle.Name == "CubicV2" then
-		local direction = pose.EasingDirection
-		if direction == Direction.In then
-			return a ^ 3
-		elseif direction == Direction.Out then
-			return 1 - (1 - a) ^ 3
-		end
-		return if a < .5 then 4 * a ^ 3 else 1 - ((-2 * a + 2) ^ 3) / 2
-	end
-	return a
+	if direction == Direction.In then return 1 - curve(1 - a) end
+	if direction == Direction.Out then return curve(a) end
+	return if a < .5 then (1 - curve(1 - 2 * a)) / 2 else (1 + curve(2 * a - 1)) / 2
 end
 
 local function compile(sequence)

@@ -173,7 +173,7 @@ local function checkSequence(sequence, markers, blender)
 end
 
 local function checkBlender(blender, rig, motors)
-	local function sequence(name, x, finish, cubic)
+	local function sequence(name, x, finish, style, direction)
 		local seq = make("KeyframeSequence", name)
 		seq.Loop = false
 		for i = 0, 1 do
@@ -184,12 +184,13 @@ local function checkBlender(blender, rig, motors)
 			local upper = make("Pose", "UpperTorso", lower)
 			upper.CFrame = CFrame.new(0, 3, 0)
 			lower.CFrame = CFrame.new(if i == 0 then x else finish, 0, 0)
-			lower.EasingStyle = if cubic then Enum.PoseEasingStyle.Cubic else Enum.PoseEasingStyle.Linear
-			lower.EasingDirection = Enum.PoseEasingDirection.In
+			lower.EasingStyle = style or Enum.PoseEasingStyle.Linear
+			lower.EasingDirection = direction or Enum.PoseEasingDirection.In
 		end
 		return seq
 	end
-	local a, b = sequence("A", 0, 4, true), sequence("B", 8, 8, false)
+	local styles, directions = Enum.PoseEasingStyle, Enum.PoseEasingDirection
+	local a, b = sequence("A", 0, 4, styles.Cubic, directions.Out), sequence("B", 8, 8)
 	local empty = make("KeyframeSequence", "Empty")
 	assert(not next(blender.SampleSequence(empty, 100, true)))
 	assert(not pcall(blender.SampleSequence, rig, 0))
@@ -197,6 +198,24 @@ local function checkBlender(blender, rig, motors)
 	near(blender.SampleSequence(a, .5).LowerTorso.X, .5)
 	near(blender.SampleSequence(a, 1.5).LowerTorso.X, 4)
 	near(blender.SampleSequence(a, 1.5, true).LowerTorso.X, .5)
+	local legacyCubic = sequence("LegacyCubic", 0, 1, styles.Cubic, directions.In)
+	near(blender.SampleSequence(legacyCubic, .5).LowerTorso.X, .875)
+	local hasCubicV2, cubicV2 = pcall(function() return styles.CubicV2 end)
+	if hasCubicV2 and cubicV2 then
+		local modernCubic = sequence("CubicV2", 0, 1, cubicV2, directions.In)
+		near(blender.SampleSequence(modernCubic, .5).LowerTorso.X, .125)
+	end
+	local bounceOut = sequence("BounceOut", 0, 1, styles.Bounce, directions.In)
+	local bounceIn = sequence("BounceIn", 0, 1, styles.Bounce, directions.Out)
+	local bounceInOut = sequence("BounceInOut", 0, 1, styles.Bounce, directions.InOut)
+	near(blender.SampleSequence(bounceOut, .5).LowerTorso.X, .765625)
+	near(blender.SampleSequence(bounceIn, .5).LowerTorso.X, .234375)
+	near(blender.SampleSequence(bounceInOut, .25).LowerTorso.X, .1171875)
+	near(blender.SampleSequence(bounceInOut, .75).LowerTorso.X, .8828125)
+	local elasticOut = sequence("ElasticOut", 0, 1, styles.Elastic, directions.In)
+	local elasticIn = sequence("ElasticIn", 0, 1, styles.Elastic, directions.Out)
+	near(blender.SampleSequence(elasticOut, .075).LowerTorso.X, 1)
+	near(blender.SampleSequence(elasticIn, .925).LowerTorso.X, 0)
 
 	local controller = blender.New(rig, {autoStep = false})
 	local root, waist = motors.LowerTorso, motors.UpperTorso
@@ -386,5 +405,5 @@ end
 
 verify("f2/rig/", true)
 verify("anim/", false)
-print("Motor6D: cubic/linear samples, masked dual playback, interrupted fades, manual/auto steps and stop OK")
+print("Motor6D: cubic/linear/bounce/elastic samples, legacy direction, masked dual playback, interrupted fades, manual/auto steps and stop OK")
 print("MatchActionAnimator: mock R15 playback, Studio sequence priority and track fade-out OK")
