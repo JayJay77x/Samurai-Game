@@ -9,7 +9,7 @@ guMod.Source = [=[
 local RS = game:GetService("ReplicatedStorage")
 local root = RS:WaitForChild("GridironCosmetics")
 local G = require(root:WaitForChild("FittedGarmentBuilder"))
-local V3, CF, SMP, FAB, CYL, SPH = Vector3.new, CFrame.new, Enum.Material.SmoothPlastic, Enum.Material.Fabric, Enum.MeshType.Cylinder, Enum.MeshType.Sphere
+local V3, CF, C3, SMP, FAB, CYL, SPH = Vector3.new, CFrame.new, Color3.fromRGB, Enum.Material.SmoothPlastic, Enum.Material.Fabric, Enum.MeshType.Cylinder, Enum.MeshType.Sphere
 
 local GearUtil = {}
 local HOST = { Helmet = "Head", Visor = "Head", Hair = "Head", LeftArm = "LeftLowerArm", RightArm = "RightLowerArm", LeftGlove = "LeftHand", RightGlove = "RightHand", LeftLeg = "LeftLowerLeg", RightLeg = "RightLowerLeg", Socks = "LeftLowerLeg", Cleats = "LeftFoot" }
@@ -26,17 +26,17 @@ local function slotFolder(rig: Instance, slot: string): Folder
 	local sf = Instance.new("Folder"); sf.Name, sf.Parent = "Slot_" .. slot, f; return sf
 end
 
+local function isM(x: Instance?): boolean return x ~= nil and (x:IsA("Accessory") or x:IsA("Model") or x:IsA("MeshPart")) end
+
 local function findPbr(item: Instance?, slot: string, id: string): Instance?
 	if item then for _, c in ipairs({ "Accessory", "Model", "MeshPart" }) do local h = item:FindFirstChildOfClass(c); if h then return h end end end
-	for _, n in ipairs({ item and item:GetAttribute("AssetName"), id, DEF_PBR[slot] }) do
-		if type(n) == "string" and n ~= "" then
-			for _, sub in ipairs({ "PBR", "Assets", "Gear", "Hairs" }) do
-				local f = root:FindFirstChild(sub); local h = f and f:FindFirstChild(n)
-				if h and (h:IsA("Accessory") or h:IsA("Model") or h:IsA("MeshPart")) then return h end
-			end
-			local d = root:FindFirstChild(n)
-			if d and (d:IsA("Accessory") or d:IsA("Model") or d:IsA("MeshPart")) then return d end
-		end
+	local ns = {}
+	local a = item and item:GetAttribute("AssetName"); if type(a) == "string" and a ~= "" then ns[#ns + 1] = a end
+	if type(id) == "string" and id ~= "" then ns[#ns + 1] = id end
+	if DEF_PBR[slot] then ns[#ns + 1] = DEF_PBR[slot] end
+	for _, n in ipairs(ns) do
+		for _, sub in ipairs({ "PBR", "Assets", "Gear", "Hairs" }) do local f = root:FindFirstChild(sub); local h = f and f:FindFirstChild(n); if isM(h) then return h end end
+		local d = root:FindFirstChild(n); if isM(d) then return d end
 	end
 	return nil
 end
@@ -54,8 +54,18 @@ end
 
 local function attachPbr(rig: Instance, sf: Folder, slot: string, src: Instance): boolean
 	if src:IsA("Accessory") then
-		local cl = src:Clone(); cl:SetAttribute("GDGearSlot", slot)
-		local hum = rig:FindFirstChildOfClass("Humanoid"); if hum then hum:AddAccessory(cl) else cl.Parent = rig end
+		local hum = rig:FindFirstChildOfClass("Humanoid")
+		local function m(c: Accessory) c:SetAttribute("GDGearSlot", slot); if hum then hum:AddAccessory(c) else c.Parent = rig end end
+		m(src:Clone())
+		if slot == "Cleats" then
+			local hL, hR = false, false
+			for _, d in ipairs(src:GetDescendants()) do if d:IsA("Attachment") then if d.Name:sub(1, 4) == "Left" then hL = true elseif d.Name:sub(1, 5) == "Right" then hR = true end end end
+			if hL ~= hR then
+				local c2 = src:Clone()
+				for _, d in ipairs(c2:GetDescendants()) do if d:IsA("Attachment") then d.Name = hL and d.Name:gsub("^Left", "Right") or d.Name:gsub("^Right", "Left") end end
+				m(c2)
+			end
+		end
 		return true
 	end
 	if slot == "Cleats" then
@@ -71,10 +81,10 @@ local function buildHelmet(sf: Folder, head: BasePart, pri: Color3, acc: Color3)
 	local sx, sy, sz = head.Size.X, head.Size.Y, head.Size.Z
 	G.AddPart(sf, head, "HelmetShell", V3(sx * 1.24, sy * 1.18, sz * 1.28), CF(0, sy * 0.06, sz * 0.06), pri, SMP, SPH).Reflectance = 0.14
 	G.AddPart(sf, head, "HelmetStripe", V3(sx * 0.16, sy * 1.19, sz * 1.22), CF(0, sy * 0.08, sz * 0.06), acc, SMP, SPH)
-	local fm = Color3.fromRGB(230, 234, 240)
+	local fm = C3(230, 234, 240)
 	for i, y in ipairs({ -0.10, -0.24, -0.36 }) do G.AddPart(sf, head, "FMH_" .. i, V3(sx * 0.96, 0.05, 0.05), CF(0, sy * y, -sz * 0.66), fm, Enum.Material.Metal) end
 	for _, x in ipairs({ -0.28, 0, 0.28 }) do G.AddPart(sf, head, "FMV", V3(0.05, sy * 0.34, 0.05), CF(sx * x, -sy * 0.22, -sz * 0.66), fm, Enum.Material.Metal) end
-	G.AddPart(sf, head, "Chinstrap", V3(sx * 0.62, 0.14, 0.14), CF(0, -sy * 0.44, -sz * 0.44), Color3.fromRGB(245, 247, 250), SMP)
+	G.AddPart(sf, head, "Chinstrap", V3(sx * 0.62, 0.14, 0.14), CF(0, -sy * 0.44, -sz * 0.44), C3(245, 247, 250), SMP)
 end
 
 function GearUtil.ApplySlot(rig: Instance, slot: string, itemId: string): boolean
@@ -88,18 +98,17 @@ function GearUtil.ApplySlot(rig: Instance, slot: string, itemId: string): boolea
 	if pbr and attachPbr(rig, sf, slot, pbr) then return true end
 	if not item then return false end
 
-	local pri, acc = item:GetAttribute("PrimaryColor") or Color3.fromRGB(20, 24, 32), item:GetAttribute("AccentColor") or Color3.fromRGB(34, 197, 94)
-	if slot == "Helmet" then local h = rig:FindFirstChild("Head"); if h and h:IsA("BasePart") then buildHelmet(sf, h, pri, acc) end
-	elseif slot == "Visor" then local h = rig:FindFirstChild("Head"); if h and h:IsA("BasePart") then G.AddPart(sf, h, "Visor", V3(h.Size.X * 0.88, h.Size.Y * 0.28, 0.08), CF(0, h.Size.Y * 0.02, -h.Size.Z * 0.58), pri, Enum.Material.Glass).Transparency = 0.32 end
-	elseif slot == "LeftArm" or slot == "RightArm" then
-		local a = rig:FindFirstChild(slot == "LeftArm" and "LeftLowerArm" or "RightLowerArm")
-		if a and a:IsA("BasePart") then G.CloneShell(sf, a, "Slv_" .. slot, V3(1.1, 0.88, 1.1), CF(), pri, FAB); G.AddPart(sf, a, "Band_" .. slot, V3(a.Size.X * 1.13, 0.08, a.Size.Z * 1.13), CF(), acc, SMP, CYL) end
-	elseif slot == "LeftGlove" or slot == "RightGlove" then
-		local h = rig:FindFirstChild(slot == "LeftGlove" and "LeftHand" or "RightHand")
-		if h and h:IsA("BasePart") then G.CloneShell(sf, h, "Glv_" .. slot, V3(1.09, 1.07, 1.09), CF(), pri, SMP); G.AddPart(sf, h, "Stp_" .. slot, V3(h.Size.X * 1.12, 0.07, h.Size.Z * 1.12), CF(0, h.Size.Y * 0.42, 0), acc, FAB) end
-	elseif slot == "LeftLeg" or slot == "RightLeg" then
-		local l = rig:FindFirstChild(slot == "LeftLeg" and "LeftLowerLeg" or "RightLowerLeg")
-		if l and l:IsA("BasePart") then G.AddPart(sf, l, "LegB_" .. slot, V3(l.Size.X * 1.14, 0.14, l.Size.Z * 1.14), CF(0, l.Size.Y * 0.24, 0), pri, SMP, CYL) end
+	local pri, acc = item:GetAttribute("PrimaryColor") or C3(20, 24, 32), item:GetAttribute("AccentColor") or C3(34, 197, 94)
+	local host = rig:FindFirstChild(HOST[slot] or "Head")
+	local hp = (host and host:IsA("BasePart")) and host or nil
+	if slot == "Helmet" and hp then buildHelmet(sf, hp, pri, acc)
+	elseif slot == "Visor" and hp then G.AddPart(sf, hp, "Visor", V3(hp.Size.X * 0.88, hp.Size.Y * 0.28, 0.08), CF(0, hp.Size.Y * 0.02, -hp.Size.Z * 0.58), pri, Enum.Material.Glass).Transparency = 0.32
+	elseif (slot == "LeftArm" or slot == "RightArm") and hp then
+		G.CloneShell(sf, hp, "Slv_" .. slot, V3(1.1, 0.88, 1.1), CF(), pri, FAB); G.AddPart(sf, hp, "Band_" .. slot, V3(hp.Size.X * 1.13, 0.08, hp.Size.Z * 1.13), CF(), acc, SMP, CYL)
+	elseif (slot == "LeftGlove" or slot == "RightGlove") and hp then
+		G.CloneShell(sf, hp, "Glv_" .. slot, V3(1.09, 1.07, 1.09), CF(), pri, SMP); G.AddPart(sf, hp, "Stp_" .. slot, V3(hp.Size.X * 1.12, 0.07, hp.Size.Z * 1.12), CF(0, hp.Size.Y * 0.42, 0), acc, FAB)
+	elseif (slot == "LeftLeg" or slot == "RightLeg") and hp then
+		G.AddPart(sf, hp, "LegB_" .. slot, V3(hp.Size.X * 1.14, 0.14, hp.Size.Z * 1.14), CF(0, hp.Size.Y * 0.24, 0), pri, SMP, CYL)
 	elseif slot == "Socks" then G.BuildSocks(sf, rig, pri, acc)
 	elseif slot == "Cleats" then G.BuildCleats(sf, rig, pri, acc) end
 
