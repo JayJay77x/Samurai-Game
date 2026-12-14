@@ -91,6 +91,39 @@ local function restoreGameplayCamera()
 	end
 end
 
+local hookedUi: Instance? = nil
+local hookedRoot: Instance? = nil
+local function syncHudVisibility()
+	local pg = player:FindFirstChildOfClass("PlayerGui")
+	local mainUi = pg and pg:FindFirstChild("GridironUI")
+	if not (mainUi and mainUi:IsA("ScreenGui")) then
+		gui.Enabled = false
+		return
+	end
+	if hookedUi ~= mainUi then
+		hookedUi = mainUi
+		mainUi:GetPropertyChangedSignal("Enabled"):Connect(syncHudVisibility)
+		mainUi.ChildAdded:Connect(function(ch)
+			if ch.Name == "Root" then syncHudVisibility() end
+		end)
+	end
+	local root = mainUi:FindFirstChild("Root")
+	if root and root:IsA("GuiObject") and hookedRoot ~= root then
+		hookedRoot = root
+		root:GetPropertyChangedSignal("Visible"):Connect(syncHudVisibility)
+	end
+	local menuVisible = mainUi.Enabled and ((not root) or (root:IsA("GuiObject") and root.Visible))
+	gui.Enabled = not menuVisible
+end
+
+local pgInit = player:FindFirstChildOfClass("PlayerGui") or player:WaitForChild("PlayerGui", 5)
+if pgInit then
+	pgInit.ChildAdded:Connect(function(ch)
+		if ch.Name == "GridironUI" then syncHudVisibility() end
+	end)
+end
+syncHudVisibility()
+
 local function toggleMenu()
 	local pg = player:FindFirstChildOfClass("PlayerGui")
 	local mainUi = pg and pg:FindFirstChild("GridironUI")
@@ -105,6 +138,7 @@ local function toggleMenu()
 			workspace.CurrentCamera.CameraType = prevCamType
 			if prevCamCF then workspace.CurrentCamera.CFrame = prevCamCF end
 		end
+		syncHudVisibility()
 	end
 end
 

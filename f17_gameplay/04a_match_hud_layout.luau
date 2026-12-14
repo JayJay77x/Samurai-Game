@@ -20,7 +20,7 @@ local function lbl(parent: Instance, name: string, sz: UDim2, pos: UDim2, txt: s
 end
 
 local gui = Instance.new("ScreenGui")
-gui.Name = "GridironMatchHUD"; gui.ResetOnSpawn = false; gui.IgnoreGuiInset = true
+gui.Name = "GridironMatchHUD"; gui.Enabled = false; gui.ResetOnSpawn = false; gui.IgnoreGuiInset = true
 gui.DisplayOrder = 12; gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling; gui.Parent = StarterGui
 
 local sb = Instance.new("Frame")
