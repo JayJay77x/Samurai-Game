@@ -54,28 +54,26 @@ end
 
 local serverSource = server.Source
 if not serverSource:find("-- F17 athletic hair", 1, true) then
-	serverSource = replace(serverSource, "local COOLDOWN_SEC = 0.2", [=[
+	local handler, signatureEnd = serverSource:find("equipRemote%s*%.%s*OnServerEvent%s*:%s*Connect%s*%(%s*function%s*%b()")
+	assert(handler, "Unexpected CosmeticsServer equip handler")
+	local body = serverSource:sub(signatureEnd+1)
+	local actionSlot = "lastAction%s*%[%s*player%s*%.%s*UserId%s*%]"
+	local first, last = body:find("^%s+local%s+now%s*=%s*os%s*%.%s*clock%s*%(%s*%)%s+if%s+"
+		.. actionSlot .. ".-%f[%w_]" .. actionSlot .. "%s*=%s*now%f[^%w_]")
+	assert(first, "Unexpected CosmeticsServer equip cooldown")
+	local cooldown = body:sub(first,last):gsub(actionSlot, "actionTimes[player.UserId]")
+	serverSource = serverSource:sub(1,handler-1) .. [=[
 -- F17 athletic hair: MyPlayer sends SkinTone then Hair in the same callback.
 local lastHairAction: {[number]: number} = {}
-local COOLDOWN_SEC = 0.2
-]=])
-	serverSource = replace(serverSource, [=[
-	local now = os.clock()
-	if lastAction[player.UserId] and (now - lastAction[player.UserId]) < COOLDOWN_SEC then
-		return
-	end
-	lastAction[player.UserId] = now
+]=] .. serverSource:sub(handler,signatureEnd) .. [=[
 
-]=], "")
-	serverSource = replace(serverSource, '	local catLower = string.lower(category)', [=[
-	local catLower = string.lower(category)
-	local actions = if catLower == "hair" then lastHairAction else lastAction
-	local now = os.clock()
-	if actions[player.UserId] and (now - actions[player.UserId]) < COOLDOWN_SEC then return end
-	actions[player.UserId] = now
-]=])
-	serverSource = replace(serverSource, "	lastAction[player.UserId] = nil",
-		"	lastAction[player.UserId] = nil\n	lastHairAction[player.UserId] = nil")
+	local rawCategory = if typeof(arg1) == "table" then (arg1.category or arg1.Category) else arg1
+	local actionTimes = if string.lower(tostring(rawCategory or "")) == "hair" then lastHairAction else lastAction]=]
+		.. cooldown .. body:sub(last+1)
+	local cleanupCount
+	serverSource, cleanupCount = serverSource:gsub("(" .. actionSlot .. "%s*=%s*nil%f[^%w_])",
+		"%1\n	lastHairAction[player.UserId] = nil")
+	assert(cleanupCount == 1, "Unexpected CosmeticsServer equip cooldown cleanup")
 end
 
 local equipSource = [==[

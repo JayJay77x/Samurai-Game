@@ -88,17 +88,31 @@ end
 run("f3/cos/07_catalog_meta_and_hair_equip.luau")
 run("f3/cos/08_cosmetics_server.luau")
 run("f17_screens/06_creator_look_step4.luau")
+local server = sss.CosmeticsServer
+local baselineServerSource = server.Source
 for _ = 1, 2 do
 	for _, name in ipairs(paths) do run(directory .. name) end
 	run(directory .. paths[2])
 end
+compile(server.Source, "CosmeticsServer baseline patched", env)
+
+local liveHeader = "local COOLDOWN_SEC = 0.2\n"
+local body, moved = baselineServerSource:gsub("local COOLDOWN_SEC = 0%.2\n", "", 1)
+assert(moved == 1)
+-- A mention of the declaration elsewhere must not make installation ambiguous.
+server.Source = liveHeader .. "-- Server setting: local COOLDOWN_SEC = 0.2\n" .. body
+run(directory .. paths[2])
+local patchedLiveSource = server.Source
+assert(patchedLiveSource:sub(1,#liveHeader) == liveHeader)
+run(directory .. paths[2])
+assert(server.Source == patchedLiveSource)
+print("PASS: live-header CosmeticsServer patches idempotently without changing its cooldown declaration")
 
 local creator = env.require(mods.CreatorStep4)
 local choices = creator.getHairNames()
 assert(#choices == 7 and choices[1] == "NONE")
 assert(hairs.BuzzCut == legacy and #hairs:GetChildren() == 6)
 
-local server = sss.CosmeticsServer
 compile(server.Source, server.Name, env)()
 local rig = make("Model", "Athlete")
 local head = make("Part", "Head", rig)
@@ -119,6 +133,8 @@ for i, name in ipairs(names) do
 	clock += 1
 	creator.fireLookRemotes("sample", Color3.fromRGB(198, 146, 110), name, color)
 	assert(getFree(player).Equipped.Hair == name and rig:GetAttribute("EquippedHair") == name)
+	equip(player, { category = "Hair", id = "BuzzCut" })
+	assert(rig:GetAttribute("EquippedHair") == name, "Hair cooldown must still throttle a repeat request")
 	local clone = rig:FindFirstChildOfClass("Accessory")
 	assert(clone.Name == name and clone.Handle.AccessoryWeld.Part0 == head)
 	assert((clone.Handle.CFrame.Position - (head.CFrame*CFrame.new(mesh.Offset)).Position).Magnitude < .0001)
