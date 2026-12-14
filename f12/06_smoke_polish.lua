@@ -28,11 +28,13 @@ if not valid(arena, "-- GridironQA: physical football and end-zone detection v3"
 	return
 end
 
+local flight = arena.Source:find("Flight = flight", 1, true) ~= nil
 local pending = {}
 local function stage(item, edits)
 	local source = item.Source
 	if source:find(marker, 1, true) then return end
 	for _, edit in edits do
+		if edit[3] ~= nil and edit[3] ~= flight then continue end
 		local first, last = source:find(edit[1], 1, true)
 		assert(first and not source:find(edit[1], last + 1, true),
 			item.Name .. ": expected one anchor " .. edit[1]:match("[^\n]+"))
@@ -63,8 +65,10 @@ function Arena.open(folder]=] },
 		{ "if side then\n", "if side and venue then\n" },
 		{ "local group = groups[obj.Parent]", "local group = groups[venue]" },
 		{ "groups[obj.Parent] = group", "groups[venue] = group" },
-		{ "Spawn = spawn, Advance", "TurfY = center.Y, Spawn = spawn, Advance" },
-		{ "(destination - physical.Position) / 1.1 + up * 20", "(destination - physical.Position) / 2.2 + up * 30" },
+		{ "Spawn = spawn, Advance", "TurfY = center.Y, Spawn = spawn, Advance", false },
+		{ "(destination - physical.Position) / 1.1 + up * 20", "(destination - physical.Position) / 2.2 + up * 30", false },
+		{ "step / 1.1", "step / 2.2", true },
+		{ "32 * progress", "4 * math.max(16, center.Y + 16 - (origin.Y + destination.Y) / 2) * progress", true },
 	})
 	stage(protocol, {
 		{ "amount, services, method)", "amount, services, method, visible)" },
@@ -136,9 +140,9 @@ state.Football = nil
 			waited += dt
 			if waited >= lobbyDelay then lobby() end
 		end)]=] },
-		{ "Target = destination, Time = 0", "Target = destination, Time = 0,\n\t\t\tArc = math.max(16, arena.TurfY + 16 - (origin.Y + destination.Y) / 2)" },
-		{ "flight.Time / 1.1", "flight.Time / 2.2" },
-		{ "8 * 4 * t", "flight.Arc * 4 * t" },
+		{ "Target = destination, Time = 0", "Target = destination, Time = 0,\n\t\t\tArc = math.max(16, arena.TurfY + 16 - (origin.Y + destination.Y) / 2)", false },
+		{ "flight.Time / 1.1", "flight.Time / 2.2", false },
+		{ "8 * 4 * t", "flight.Arc * 4 * t", false },
 		{ "liveTime >= 2.5", "liveTime >= 0.65" },
 		{ 'action = action:lower()\n', 'action = action:lower()\n\t\t\tif action == "lobby" then return done("LeftMatch", false, true) end\n' },
 	})
@@ -161,4 +165,4 @@ for item, source in pending do
 	item.Source = source
 	changed += 1
 end
-print(prefix .. "Modules updated: " .. changed .. " (0 means already applied).")
+print(prefix .. "Modules updated: " .. changed)
