@@ -1,0 +1,121 @@
+-- f17_gameplay/04b_match_hud_controller.luau
+-- Edit-mode idempotent chunk (<8KB): installs MatchHUDController (LocalScript) inside
+-- StarterGui.GridironMatchHUD to wire live broadcast scoreboard, keybinds, and mobile touch controls.
+
+local StarterGui = game:GetService("StarterGui")
+local gui = StarterGui:WaitForChild("GridironMatchHUD")
+local old = gui:FindFirstChild("MatchHUDController")
+if old then old:Destroy() end
+
+local ctrl = Instance.new("LocalScript")
+ctrl.Name = "MatchHUDController"
+ctrl.Source = [=[
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local player = Players.LocalPlayer
+local gui = script.Parent
+local sb = gui:WaitForChild("TopScoreboard") :: Frame
+local sbScale = sb:WaitForChild("ResponsiveScale") :: UIScale
+local kb = gui:WaitForChild("KeybindBar") :: Frame
+local mob = gui:WaitForChild("MobileControls") :: Frame
+
+local homeWing = sb:WaitForChild("HomeWing")
+local awayWing = sb:WaitForChild("AwayWing")
+local centerBox = sb:WaitForChild("CenterBox")
+local clockLbl = centerBox:WaitForChild("ClockBg"):WaitForChild("GameClock") :: TextLabel
+local qtrLbl = centerBox:WaitForChild("QuarterLabel") :: TextLabel
+local homeScoreLbl = homeWing:WaitForChild("Score") :: TextLabel
+local awayScoreLbl = awayWing:WaitForChild("Score") :: TextLabel
+local homeRecLbl = homeWing:WaitForChild("Record") :: TextLabel
+
+local isTouch = UIS.TouchEnabled and not UIS.KeyboardEnabled
+kb.Visible = not isTouch
+mob.Visible = isTouch
+
+local function updateScale()
+	local cam = workspace.CurrentCamera
+	if not cam then return end
+	sbScale.Scale = math.clamp(cam.ViewportSize.X / 820, 0.54, 1.0)
+end
+updateScale()
+if workspace.CurrentCamera then
+	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale)
+end
+
+local function fmtClock(sec: number): string
+	local s = math.max(0, math.floor(sec))
+	return string.format("%02d:%02d", math.floor(s / 60), s % 60)
+end
+
+local function refreshScoreboard()
+	local phase = tostring(workspace:GetAttribute("MatchPhase") or ReplicatedStorage:GetAttribute("MatchPhase") or "")
+	local active = phase ~= "" and phase ~= "Ended" and phase ~= "Idle"
+	sb.Visible = active
+	homeScoreLbl.Text = tostring(math.floor(tonumber(workspace:GetAttribute("HomeScore")) or 0))
+	awayScoreLbl.Text = tostring(math.floor(tonumber(workspace:GetAttribute("AwayScore")) or 0))
+	local rem = tonumber(workspace:GetAttribute("TimeRemaining") or workspace:GetAttribute("Clock")) or 120
+	clockLbl.Text = fmtClock(rem)
+	qtrLbl.Text = string.upper(tostring(workspace:GetAttribute("Mode") or "1ST QUARTER"))
+	local w = math.floor(tonumber(player:GetAttribute("Wins")) or 0)
+	local l = math.floor(tonumber(player:GetAttribute("Losses")) or 0)
+	homeRecLbl.Text = string.format("%d-%d", w, l)
+end
+
+for _, attr in ipairs({ "MatchPhase", "HomeScore", "AwayScore", "Clock", "TimeRemaining", "Mode" }) do
+	workspace:GetAttributeChangedSignal(attr):Connect(refreshScoreboard)
+end
+player:GetAttributeChangedSignal("Wins"):Connect(refreshScoreboard)
+player:GetAttributeChangedSignal("Losses"):Connect(refreshScoreboard)
+refreshScoreboard()
+
+local sprintCap = kb:FindFirstChild("BindSprint") and kb.BindSprint:FindFirstChild("KeyCap") :: TextLabel?
+player:GetAttributeChangedSignal("IsSprinting"):Connect(function()
+	if sprintCap then
+		local on = player:GetAttribute("IsSprinting") == true
+		sprintCap.BackgroundColor3 = on and Color3.fromHex("#00BCF5") or Color3.fromHex("#F8FAFC")
+	end
+end)
+
+local function toggleMenu()
+	local pg = player:FindFirstChildOfClass("PlayerGui")
+	local mainUi = pg and pg:FindFirstChild("GridironUI")
+	local root = mainUi and mainUi:FindFirstChild("Root")
+	local ph = mainUi and mainUi:FindFirstChild("ParkHUD")
+	if root and root:IsA("GuiObject") then
+		root.Visible = not root.Visible
+		if ph and ph:IsA("GuiObject") then ph.Visible = not root.Visible end
+	end
+end
+
+local camLocked = false
+local function toggleCamLock()
+	camLocked = not camLocked
+	UIS.MouseBehavior = camLocked and Enum.MouseBehavior.LockCenter or Enum.MouseBehavior.Default
+	local cap = kb:FindFirstChild("BindCamLock") and kb.BindCamLock:FindFirstChild("KeyCap") :: TextLabel?
+	if cap then cap.BackgroundColor3 = camLocked and Color3.fromHex("#FACC15") or Color3.fromHex("#F8FAFC") end
+end
+
+local function fireCatch()
+	local r = ReplicatedStorage:FindFirstChild("MatchAction", true)
+	if r and r:IsA("RemoteEvent") then r:FireServer("carry") end
+end
+
+UIS.InputBegan:Connect(function(inp, gpe)
+	if gpe then return end
+	if inp.KeyCode == Enum.KeyCode.Tab then toggleMenu()
+	elseif inp.KeyCode == Enum.KeyCode.LeftShift then toggleCamLock()
+	elseif inp.UserInputType == Enum.UserInputType.MouseButton1 then fireCatch() end
+end)
+
+local spBtn = mob:WaitForChild("SprintBtn") :: TextButton
+spBtn.InputBegan:Connect(function() player:SetAttribute("MobileSprint", true) end)
+spBtn.InputEnded:Connect(function() player:SetAttribute("MobileSprint", false) end)
+;(mob:WaitForChild("CatchBtn") :: TextButton).MouseButton1Click:Connect(fireCatch)
+;(mob:WaitForChild("CamBtn") :: TextButton).MouseButton1Click:Connect(toggleCamLock)
+;(mob:WaitForChild("MenuBtn") :: TextButton).MouseButton1Click:Connect(toggleMenu)
+]=]
+ctrl.Parent = gui
+
+print("[f17_gameplay 04b] Installed MatchHUDController.")
