@@ -15,7 +15,7 @@ local TAB_W = {
 	Tab_STORE = { 68, 88 }, Tab_SEASON = { 104, 124 }, Tab_SETTINGS = { 86, 104 },
 }
 
-function M.fitViewport(root: Frame, sc: UIScale, hdr: Frame, hDiv: Frame?, nav: Frame, views: Frame, grid: Frame, ac: Frame)
+function M.fitViewport(root: Frame, sc: UIScale, hdr: Frame, hDiv: Frame?, nav: GuiObject, views: Frame, grid: Frame, ac: Frame)
 	local cam = workspace.CurrentCamera
 	if not cam then return end
 	local vp = cam.ViewportSize
@@ -104,6 +104,28 @@ function M.bindCardHovers(grid: Frame)
 				end)
 			end
 		end
+	end
+end
+
+function M.groundRig(stage: Instance, rig: Model)
+	local tf = stage:FindFirstChild("TurfField", true) or stage:FindFirstChild("Turf", true)
+	if not tf then return end
+	local top = tf:IsA("BasePart") and (tf.Position.Y + tf.Size.Y * 0.5) or -math.huge
+	if not tf:IsA("BasePart") then
+		for _, p in ipairs(tf:GetDescendants()) do if p:IsA("BasePart") then top = math.max(top, p.Position.Y + p.Size.Y * 0.5) end end
+	end
+	if top <= -1e9 then return end
+	local fy = math.huge
+	for _, fn in ipairs({ "LeftFoot", "RightFoot" }) do
+		local f = rig:FindFirstChild(fn, true)
+		if f and f:IsA("BasePart") then fy = math.min(fy, f.Position.Y - f.Size.Y * 0.5) end
+	end
+	if fy == math.huge then local c, z = rig:GetBoundingBox(); fy = c.Position.Y - z.Y * 0.5 end
+	local p = rig:GetPivot()
+	local ty = top + (p.Position.Y - fy)
+	if math.abs(p.Position.Y - ty) > 0.02 then
+		rig:PivotTo(CFrame.new(p.Position.X, ty, p.Position.Z) * (p - p.Position))
+		rig:SetAttribute("BasePivotY", ty)
 	end
 end
 

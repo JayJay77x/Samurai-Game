@@ -34,26 +34,26 @@ function M.renderStep5(host: ScrollingFrame, st: any, caps: { [string]: number }
 	local ovrVal, badgeTot = pts.potentialOVR, counts.Total or 0
 	local wrap = D.mk("Frame", host, { Size = US(1, 1), BackgroundTransparency = 1 })
 	local left = D.mk("Frame", wrap, { Size = U(0.58, 0, 1, 0), BackgroundTransparency = 1 })
-	local cols = D.mk("Frame", left, { Size = U(1, 0, 0.74, -5), BackgroundTransparency = 1 })
-	D.mk("UIGridLayout", cols, { CellSize = U(0.49, 0, 0.485, 0), CellPadding = U(0.02, 0, 0.03, 0), SortOrder = Enum.SortOrder.LayoutOrder })
+	local cols = D.mk("Frame", left, { Size = U(1, 0, 0.75, -4), BackgroundTransparency = 1 })
+	D.mk("UIGridLayout", cols, { CellSize = U(0.49, 0, 0.488, 0), CellPadding = U(0.02, 0, 0.024, 0), SortOrder = Enum.SortOrder.LayoutOrder })
 	for ci, cat in ipairs(D.SKILL_CATS) do
-		local p = D.mk("Frame", cols, { BackgroundColor3 = H(cat.bg), BackgroundTransparency = 0.14, LayoutOrder = ci }); D.corner(p, 11); D.stroke(p, cat.col, 1, 0.5)
-		D.mk("UIPadding",p,{PaddingTop=UDim.new(0,6),PaddingBottom=UDim.new(0,5),PaddingLeft=UDim.new(0,8),PaddingRight=UDim.new(0,8)})
-		lb(p, { Size = U(1, 0, 0, 15), Font = FBL, TextSize = 11, TextColor3 = H(cat.col), Text = cat.id, TextXAlignment = XL })
-		local list = D.mk("Frame", p, { Size = U(1, 0, 1, -18), Position = UO(0, 18), BackgroundTransparency = 1 })
-		D.mk("UIListLayout", list, { Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder })
+		local p = D.mk("Frame", cols, { BackgroundColor3 = H(cat.bg), BackgroundTransparency = 0.14, ClipsDescendants = true, LayoutOrder = ci }); D.corner(p, 11); D.stroke(p, cat.col, 1, 0.5)
+		D.mk("UIPadding",p,{PaddingTop=UDim.new(0,5),PaddingBottom=UDim.new(0,4),PaddingLeft=UDim.new(0,8),PaddingRight=UDim.new(0,8)})
+		lb(p, { Size = U(1, 0, 0, 14), Font = FBL, TextSize = 10, TextColor3 = H(cat.col), Text = cat.id, TextXAlignment = XL })
+		local list = D.mk("Frame", p, { Size = U(1, 0, 1, -16), Position = UO(0, 16), BackgroundTransparency = 1 })
+		D.mk("UIListLayout", list, { Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder })
 		for idx, it in ipairs(cat.items) do
-			local cap = caps[it.k] or 85; local val = math.min(st.stats[it.k] or 25, cap); st.stats[it.k] = val
-			local r = D.mk("Frame", list, { Size = U(1, 0, 0, 22), BackgroundColor3 = H("#0B101A"), BackgroundTransparency = 0.25, LayoutOrder = idx }); D.corner(r, 5)
+			local cap, val = caps[it.k] or 85, math.min(st.stats[it.k] or 25, caps[it.k] or 85); st.stats[it.k] = val
+			local r = D.mk("Frame", list, { Size = U(1, 0, 0, 18), BackgroundColor3 = H("#0B101A"), BackgroundTransparency = 0.25, LayoutOrder = idx }); D.corner(r, 5)
 			D.corner(D.mk("Frame",r,{Size=U(math.clamp((val-25)/math.max(1,cap-25),0.04,1),0,1,0),BackgroundColor3=H(cat.col),BackgroundTransparency=0.65,BorderSizePixel=0}),5)
-			lb(r, { Size = U(0.52, 0, 1, 0), Position = UO(6, 0), Font = FB, TextSize = 9, TextColor3 = H("#E2E8F0"), Text = it.lbl, TextXAlignment = XL })
-			ab(r,{Size=UO(18,20),Position=U(1,-72,0.5,0),AnchorPoint=V2(0,0.5),TextSize=10,TextColor3=H("#CBD5E1"),Text="◀"},function() M.stepAttr(st,caps,it.k,-5,emit,rerender) end)
-			lb(r, { Size = UO(34, 20), Position = U(1, -54, 0.5, 0), AnchorPoint = V2(0, 0.5), Font = FBL, TextSize = 10, Text = val .. "/" .. cap })
-			ab(r,{Size=UO(18,20),Position=U(1,-18,0.5,0),AnchorPoint=V2(0,0.5),TextSize=10,TextColor3=Color3.new(1,1,1),Text="▶"},function() M.stepAttr(st,caps,it.k,5,emit,rerender) end)
+			lb(r,{Size=U(0.52,0,1,0),Position=UO(6,0),Font=FB,TextSize=9,TextColor3=H("#E2E8F0"),Text=it.lbl,TextXAlignment=XL,TextTruncate=Enum.TextTruncate.AtEnd})
+			ab(r,{Size=UO(18,18),Position=U(1,-72,0.5,0),AnchorPoint=V2(0,0.5),TextSize=10,TextColor3=H("#CBD5E1"),Text="◀"},function() M.stepAttr(st,caps,it.k,-5,emit,rerender) end)
+			lb(r,{Size=UO(34,18),Position=U(1,-54,0.5,0),AnchorPoint=V2(0,0.5),Font=FBL,TextSize=10,Text=val.."/"..cap})
+			ab(r,{Size=UO(18,18),Position=U(1,-18,0.5,0),AnchorPoint=V2(0,0.5),TextSize=10,TextColor3=Color3.new(1,1,1),Text="▶"},function() M.stepAttr(st,caps,it.k,5,emit,rerender) end)
 		end
 	end
 
-	local phys = D.mk("Frame", left, { Size = U(1, 0, 0.26, 0), Position = U(0, 0, 0.74, 0), BackgroundColor3 = H("#1A0F24"), BackgroundTransparency = 0.14 }); D.corner(phys, 11); D.stroke(phys, "#A855F7", 1, 0.5)
+	local phys = D.mk("Frame", left, { Size = U(1, 0, 0.25, 0), Position = U(0, 0, 0.75, 0), BackgroundColor3 = H("#1A0F24"), BackgroundTransparency = 0.14 }); D.corner(phys, 11); D.stroke(phys, "#A855F7", 1, 0.5)
 	D.mk("UIPadding",phys,{PaddingTop=UDim.new(0,5),PaddingBottom=UDim.new(0,5),PaddingLeft=UDim.new(0,6),PaddingRight=UDim.new(0,6)})
 	D.mk("UIGridLayout", phys, { CellSize = U(0.136, 0, 1, 0), CellPadding = U(0.008, 0, 0, 0), SortOrder = Enum.SortOrder.LayoutOrder })
 	for i, it in ipairs(D.PHYSICALS) do

@@ -21,7 +21,12 @@ function M.positions() return cfgMod("Positions") end
 
 function M.wingspanRange(posId: string, h: number): { min: number, max: number, default: number }
 	local BR = M.rules()
-	if BR and BR.GetWingspanRange then local ok, r = pcall(BR.GetWingspanRange, posId, h); if ok and type(r) == "table" then return r end end
+	if BR and BR.GetWingspanRange then
+		local ok, r = pcall(BR.GetWingspanRange, posId, h)
+		if ok and type(r) == "table" then
+			return { min = tonumber(r.min or r[1]) or (h - 3), max = tonumber(r.max or r[2]) or (h + 7), default = tonumber(r.default or r[3]) or (h + 2) }
+		end
+	end
 	return { min = h - 3, max = h + 7, default = h + 2 }
 end
 

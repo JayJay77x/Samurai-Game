@@ -1,16 +1,14 @@
 -- 02_creator_view_shell.luau
--- Idempotent chunk: rebuilds Root.Views.CreatorView (3-column shell, HRP-framed PreviewRig).
-
 local SG, SP = game:GetService("StarterGui"), game:GetService("StarterPlayer")
 local views = SG:WaitForChild("GridironUI"):WaitForChild("Root"):WaitForChild("Views")
 local old = views:FindFirstChild("CreatorView"); if old then old:Destroy() end
 
 local H, U, UO, US, V2 = Color3.fromHex, UDim2.new, UDim2.fromOffset, UDim2.fromScale, Vector2.new
 local FB, FBL, FR, FM, XL, XR = Enum.Font.GothamBold, Enum.Font.GothamBlack, Enum.Font.Gotham, Enum.Font.GothamMedium, Enum.TextXAlignment.Left, Enum.TextXAlignment.Right
-local function mk(c: string, p: Instance, pr: { [string]: any }): any local i = Instance.new(c); for k, v in pairs(pr) do (i :: any)[k] = v end; i.Parent = p; return i end
-local function cr(p: Instance, n: number) mk("UICorner", p, { CornerRadius = UDim.new(0, n) }) end
-local function st(p: Instance, h: string, t: number, tr: number?) mk("UIStroke", p, { Color = H(h), Thickness = t, Transparency = tr or 0, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }) end
-local function lb(p: Instance, pr: { [string]: any }) pr.BackgroundTransparency = pr.BackgroundTransparency or 1; pr.TextColor3 = pr.TextColor3 or Color3.new(1, 1, 1); return mk("TextLabel", p, pr) end
+local function mk(c:string,p:Instance,pr:{[string]:any}):any local i=Instance.new(c); for k,v in pairs(pr) do (i::any)[k]=v end; i.Parent=p; return i end
+local function cr(p:Instance,n:number) mk("UICorner",p,{CornerRadius=UDim.new(0,n)}) end
+local function st(p:Instance,h:string,t:number,tr:number?) mk("UIStroke",p,{Color=H(h),Thickness=t,Transparency=tr or 0,ApplyStrokeMode=Enum.ApplyStrokeMode.Border}) end
+local function lb(p:Instance,pr:{[string]:any}) pr.BackgroundTransparency=pr.BackgroundTransparency or 1; pr.TextColor3=pr.TextColor3 or Color3.new(1,1,1); return mk("TextLabel",p,pr) end
 
 local function populateViewport(vp: ViewportFrame)
 	local wm = mk("WorldModel", vp, { Name = "WorldModel" })
@@ -39,7 +37,7 @@ local function populateViewport(vp: ViewportFrame)
 end
 
 local cv = mk("Frame", views, { Name = "CreatorView", Size = US(1, 1), BackgroundTransparency = 1, Visible = false })
-local sb = mk("Frame", cv, { Name = "StepBar", Size = U(1, -210, 0, 38), BackgroundTransparency = 1, ZIndex = 4 })
+local sb = mk("ScrollingFrame", cv, { Name = "StepBar", Size = U(1, -210, 0, 38), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 0, ScrollingDirection = Enum.ScrollingDirection.X, CanvasSize = UO(0, 0), AutomaticCanvasSize = Enum.AutomaticSize.X, ClipsDescendants = true, ZIndex = 4 })
 mk("UIListLayout", sb, { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), VerticalAlignment = Enum.VerticalAlignment.Center })
 for i, s in ipairs({ { "POSITION", 108 }, { "PLAY STYLE", 118 }, { "BODY", 86 }, { "LOOK", 86 }, { "RATINGS", 104 }, { "FINISH", 90 } }) do
 	local p = mk("TextButton", sb, { Name = "Step_" .. i, Size = UO(s[2], 32), BackgroundColor3 = H(i == 1 and "#FFFFFF" or "#111722"), BackgroundTransparency = i == 1 and 0 or 0.14, Text = "", AutoButtonColor = false, LayoutOrder = i })
