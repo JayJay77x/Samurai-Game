@@ -1,110 +1,119 @@
--- f17_gameplay/06a_gear_util.luau
--- Edit-mode idempotent chunk (<8KB): installs ReplicatedStorage.GridironCosmetics.GearUtil
--- for equipping/unequipping fitted locker gear (helmets, facemasks, visors, banded arm
--- sleeves, receiver gloves, leg bands, crew socks, and contoured cleats).
-
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local root = ReplicatedStorage:WaitForChild("GridironCosmetics")
-
-local oldGU = root:FindFirstChild("GearUtil")
-if oldGU then oldGU:Destroy() end
+-- f17_gameplay/06a_gear_util.luau (<8KB): GearUtil + PBR asset-loader hooks.
+local RS = game:GetService("ReplicatedStorage")
+local root = RS:WaitForChild("GridironCosmetics")
+local oldGU = root:FindFirstChild("GearUtil"); if oldGU then oldGU:Destroy() end
 
 local guMod = Instance.new("ModuleScript")
 guMod.Name = "GearUtil"
 guMod.Source = [=[
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local root = ReplicatedStorage:WaitForChild("GridironCosmetics")
+local RS = game:GetService("ReplicatedStorage")
+local root = RS:WaitForChild("GridironCosmetics")
 local G = require(root:WaitForChild("FittedGarmentBuilder"))
+local V3, CF, SMP, FAB, CYL, SPH = Vector3.new, CFrame.new, Enum.Material.SmoothPlastic, Enum.Material.Fabric, Enum.MeshType.Cylinder, Enum.MeshType.Sphere
 
 local GearUtil = {}
+local HOST = { Helmet = "Head", Visor = "Head", Hair = "Head", LeftArm = "LeftLowerArm", RightArm = "RightLowerArm", LeftGlove = "LeftHand", RightGlove = "RightHand", LeftLeg = "LeftLowerLeg", RightLeg = "RightLowerLeg", Socks = "LeftLowerLeg", Cleats = "LeftFoot" }
+local DEF_PBR = { Helmet = "GD_FootballHelmet", Cleats = "GD_FootballCleats", Hair = "GD_HairLocs" }
 
 local function clearSlot(rig: Instance, slot: string)
-	local folder = rig:FindFirstChild("GDGearFolder")
-	if not folder then return end
-	local old = folder:FindFirstChild("Slot_" .. slot)
-	if old then old:Destroy() end
+	local f = rig:FindFirstChild("GDGearFolder"); local o = f and f:FindFirstChild("Slot_" .. slot); if o then o:Destroy() end
+	for _, c in ipairs(rig:GetChildren()) do if c:GetAttribute("GDGearSlot") == slot then c:Destroy() end end
 end
 
 local function slotFolder(rig: Instance, slot: string): Folder
-	local folder = rig:FindFirstChild("GDGearFolder")
-	if not folder then
-		folder = Instance.new("Folder"); folder.Name = "GDGearFolder"; folder.Parent = rig
-	end
-	local old = folder:FindFirstChild("Slot_" .. slot)
-	if old then old:Destroy() end
-	local sf = Instance.new("Folder"); sf.Name = "Slot_" .. slot; sf.Parent = folder
-	return sf
+	local f = rig:FindFirstChild("GDGearFolder"); if not f then f = Instance.new("Folder"); f.Name, f.Parent = "GDGearFolder", rig end
+	local o = f:FindFirstChild("Slot_" .. slot); if o then o:Destroy() end
+	local sf = Instance.new("Folder"); sf.Name, sf.Parent = "Slot_" .. slot, f; return sf
 end
 
-local function buildHelmet(sf: Folder, head: BasePart, primary: Color3, accent: Color3)
+local function findPbr(item: Instance?, slot: string, id: string): Instance?
+	if item then for _, c in ipairs({ "Accessory", "Model", "MeshPart" }) do local h = item:FindFirstChildOfClass(c); if h then return h end end end
+	for _, n in ipairs({ item and item:GetAttribute("AssetName"), id, DEF_PBR[slot] }) do
+		if type(n) == "string" and n ~= "" then
+			for _, sub in ipairs({ "PBR", "Assets", "Gear", "Hairs" }) do
+				local f = root:FindFirstChild(sub); local h = f and f:FindFirstChild(n)
+				if h and (h:IsA("Accessory") or h:IsA("Model") or h:IsA("MeshPart")) then return h end
+			end
+			local d = root:FindFirstChild(n)
+			if d and (d:IsA("Accessory") or d:IsA("Model") or d:IsA("MeshPart")) then return d end
+		end
+	end
+	return nil
+end
+
+local function weldOne(sf: Folder, host: BasePart, src: Instance): boolean
+	local cl = src:Clone()
+	local base = cl:IsA("BasePart") and cl or (cl:IsA("Model") and (cl.PrimaryPart or cl:FindFirstChildWhichIsA("BasePart", true)))
+	if not base then cl:Destroy(); return false end
+	if cl:IsA("Model") then cl:PivotTo(host.CFrame) else base.CFrame = host.CFrame end
+	for _, d in ipairs(cl:IsA("BasePart") and { cl } or cl:GetDescendants()) do
+		if d:IsA("BasePart") then d.Anchored, d.CanCollide, d.CanTouch, d.CanQuery, d.Massless = false, false, false, false, true; local w = Instance.new("WeldConstraint"); w.Part0, w.Part1, w.Parent = host, d, d end
+	end
+	cl.Parent = sf; return true
+end
+
+local function attachPbr(rig: Instance, sf: Folder, slot: string, src: Instance): boolean
+	if src:IsA("Accessory") then
+		local cl = src:Clone(); cl:SetAttribute("GDGearSlot", slot)
+		local hum = rig:FindFirstChildOfClass("Humanoid"); if hum then hum:AddAccessory(cl) else cl.Parent = rig end
+		return true
+	end
+	if slot == "Cleats" then
+		local ok = false
+		for _, fn in ipairs({ "LeftFoot", "RightFoot" }) do local h = rig:FindFirstChild(fn); if h and h:IsA("BasePart") and weldOne(sf, h, src) then ok = true end end
+		return ok
+	end
+	local host = rig:FindFirstChild(HOST[slot] or "Head")
+	return (host and host:IsA("BasePart")) and weldOne(sf, host, src) or false
+end
+
+local function buildHelmet(sf: Folder, head: BasePart, pri: Color3, acc: Color3)
 	local sx, sy, sz = head.Size.X, head.Size.Y, head.Size.Z
-	local shell = G.AddPart(sf, head, "HelmetShell", Vector3.new(sx * 1.24, sy * 1.18, sz * 1.28), CFrame.new(0, sy * 0.06, sz * 0.06), primary, Enum.Material.SmoothPlastic, Enum.MeshType.Sphere)
-	shell.Reflectance = 0.14
-	G.AddPart(sf, head, "HelmetStripe", Vector3.new(sx * 0.16, sy * 1.19, sz * 1.22), CFrame.new(0, sy * 0.08, sz * 0.06), accent, Enum.Material.SmoothPlastic, Enum.MeshType.Sphere)
-	local fmCol = Color3.fromRGB(230, 234, 240)
-	for i, yOff in ipairs({ -0.10, -0.24, -0.36 }) do
-		G.AddPart(sf, head, "FacemaskH_" .. i, Vector3.new(sx * 0.96, 0.05, 0.05), CFrame.new(0, sy * yOff, -sz * 0.66), fmCol, Enum.Material.Metal)
-	end
-	for _, xOff in ipairs({ -0.28, 0, 0.28 }) do
-		G.AddPart(sf, head, "FacemaskV", Vector3.new(0.05, sy * 0.34, 0.05), CFrame.new(sx * xOff, -sy * 0.22, -sz * 0.66), fmCol, Enum.Material.Metal)
-	end
-	G.AddPart(sf, head, "Chinstrap", Vector3.new(sx * 0.62, 0.14, 0.14), CFrame.new(0, -sy * 0.44, -sz * 0.44), Color3.fromRGB(245, 247, 250), Enum.Material.SmoothPlastic)
+	G.AddPart(sf, head, "HelmetShell", V3(sx * 1.24, sy * 1.18, sz * 1.28), CF(0, sy * 0.06, sz * 0.06), pri, SMP, SPH).Reflectance = 0.14
+	G.AddPart(sf, head, "HelmetStripe", V3(sx * 0.16, sy * 1.19, sz * 1.22), CF(0, sy * 0.08, sz * 0.06), acc, SMP, SPH)
+	local fm = Color3.fromRGB(230, 234, 240)
+	for i, y in ipairs({ -0.10, -0.24, -0.36 }) do G.AddPart(sf, head, "FMH_" .. i, V3(sx * 0.96, 0.05, 0.05), CF(0, sy * y, -sz * 0.66), fm, Enum.Material.Metal) end
+	for _, x in ipairs({ -0.28, 0, 0.28 }) do G.AddPart(sf, head, "FMV", V3(0.05, sy * 0.34, 0.05), CF(sx * x, -sy * 0.22, -sz * 0.66), fm, Enum.Material.Metal) end
+	G.AddPart(sf, head, "Chinstrap", V3(sx * 0.62, 0.14, 0.14), CF(0, -sy * 0.44, -sz * 0.44), Color3.fromRGB(245, 247, 250), SMP)
 end
 
 function GearUtil.ApplySlot(rig: Instance, slot: string, itemId: string): boolean
 	clearSlot(rig, slot)
 	if itemId == "" or string.lower(itemId) == "none" then return true end
-	local gearRoot = root:FindFirstChild("Gear")
-	local item = gearRoot and gearRoot:FindFirstChild(itemId)
+	local gr = root:FindFirstChild("Gear"); local item = gr and gr:FindFirstChild(itemId)
+	local pbr = findPbr(item, slot, itemId)
+	if not item and not pbr then return false end
+
+	local sf = slotFolder(rig, slot)
+	if pbr and attachPbr(rig, sf, slot, pbr) then return true end
 	if not item then return false end
 
-	local primary = item:GetAttribute("PrimaryColor") or Color3.fromRGB(20, 24, 32)
-	local accent = item:GetAttribute("AccentColor") or Color3.fromRGB(34, 197, 94)
-	local sf = slotFolder(rig, slot)
-
-	if slot == "Helmet" then
-		local head = rig:FindFirstChild("Head")
-		if head and head:IsA("BasePart") then buildHelmet(sf, head, primary, accent) end
-	elseif slot == "Visor" then
-		local head = rig:FindFirstChild("Head")
-		if head and head:IsA("BasePart") then
-			local v = G.AddPart(sf, head, "Visor", Vector3.new(head.Size.X * 0.88, head.Size.Y * 0.28, 0.08), CFrame.new(0, head.Size.Y * 0.02, -head.Size.Z * 0.58), primary, Enum.Material.Glass)
-			v.Transparency = 0.32
-		end
+	local pri, acc = item:GetAttribute("PrimaryColor") or Color3.fromRGB(20, 24, 32), item:GetAttribute("AccentColor") or Color3.fromRGB(34, 197, 94)
+	if slot == "Helmet" then local h = rig:FindFirstChild("Head"); if h and h:IsA("BasePart") then buildHelmet(sf, h, pri, acc) end
+	elseif slot == "Visor" then local h = rig:FindFirstChild("Head"); if h and h:IsA("BasePart") then G.AddPart(sf, h, "Visor", V3(h.Size.X * 0.88, h.Size.Y * 0.28, 0.08), CF(0, h.Size.Y * 0.02, -h.Size.Z * 0.58), pri, Enum.Material.Glass).Transparency = 0.32 end
 	elseif slot == "LeftArm" or slot == "RightArm" then
-		local arm = rig:FindFirstChild(slot == "LeftArm" and "LeftLowerArm" or "RightLowerArm")
-		if arm and arm:IsA("BasePart") then
-			G.CloneShell(sf, arm, "Sleeve_" .. slot, Vector3.new(1.10, 0.88, 1.10), CFrame.new(), primary, Enum.Material.Fabric)
-			G.AddPart(sf, arm, "SleeveBand_" .. slot, Vector3.new(arm.Size.X * 1.13, 0.08, arm.Size.Z * 1.13), CFrame.new(), accent, Enum.Material.SmoothPlastic, Enum.MeshType.Cylinder)
-		end
+		local a = rig:FindFirstChild(slot == "LeftArm" and "LeftLowerArm" or "RightLowerArm")
+		if a and a:IsA("BasePart") then G.CloneShell(sf, a, "Slv_" .. slot, V3(1.1, 0.88, 1.1), CF(), pri, FAB); G.AddPart(sf, a, "Band_" .. slot, V3(a.Size.X * 1.13, 0.08, a.Size.Z * 1.13), CF(), acc, SMP, CYL) end
 	elseif slot == "LeftGlove" or slot == "RightGlove" then
-		local hand = rig:FindFirstChild(slot == "LeftGlove" and "LeftHand" or "RightHand")
-		if hand and hand:IsA("BasePart") then
-			G.CloneShell(sf, hand, "Glove_" .. slot, Vector3.new(1.09, 1.07, 1.09), CFrame.new(), primary, Enum.Material.SmoothPlastic)
-			G.AddPart(sf, hand, "GloveStrap_" .. slot, Vector3.new(hand.Size.X * 1.12, 0.07, hand.Size.Z * 1.12), CFrame.new(0, hand.Size.Y * 0.42, 0), accent, Enum.Material.Fabric)
-		end
+		local h = rig:FindFirstChild(slot == "LeftGlove" and "LeftHand" or "RightHand")
+		if h and h:IsA("BasePart") then G.CloneShell(sf, h, "Glv_" .. slot, V3(1.09, 1.07, 1.09), CF(), pri, SMP); G.AddPart(sf, h, "Stp_" .. slot, V3(h.Size.X * 1.12, 0.07, h.Size.Z * 1.12), CF(0, h.Size.Y * 0.42, 0), acc, FAB) end
 	elseif slot == "LeftLeg" or slot == "RightLeg" then
-		local leg = rig:FindFirstChild(slot == "LeftLeg" and "LeftLowerLeg" or "RightLowerLeg")
-		if leg and leg:IsA("BasePart") then
-			G.AddPart(sf, leg, "LegBand_" .. slot, Vector3.new(leg.Size.X * 1.14, 0.14, leg.Size.Z * 1.14), CFrame.new(0, leg.Size.Y * 0.24, 0), primary, Enum.Material.SmoothPlastic, Enum.MeshType.Cylinder)
-		end
-	elseif slot == "Socks" then
-		G.BuildSocks(sf, rig, primary, accent)
-	elseif slot == "Cleats" then
-		G.BuildCleats(sf, rig, primary, accent)
-	end
+		local l = rig:FindFirstChild(slot == "LeftLeg" and "LeftLowerLeg" or "RightLowerLeg")
+		if l and l:IsA("BasePart") then G.AddPart(sf, l, "LegB_" .. slot, V3(l.Size.X * 1.14, 0.14, l.Size.Z * 1.14), CF(0, l.Size.Y * 0.24, 0), pri, SMP, CYL) end
+	elseif slot == "Socks" then G.BuildSocks(sf, rig, pri, acc)
+	elseif slot == "Cleats" then G.BuildCleats(sf, rig, pri, acc) end
+
+	local sa = item:FindFirstChildOfClass("SurfaceAppearance")
+	if sa then for _, d in ipairs(sf:GetDescendants()) do if d:IsA("MeshPart") and not d:FindFirstChildOfClass("SurfaceAppearance") then sa:Clone().Parent = d end end end
 	return true
 end
 
-function GearUtil.ApplyGearTable(rig: Instance, gearTbl: { [string]: string })
-	if type(gearTbl) ~= "table" then return end
-	for slot, itemId in pairs(gearTbl) do
-		if type(itemId) == "string" and #itemId > 0 then GearUtil.ApplySlot(rig, slot, itemId) end
-	end
+function GearUtil.ApplyGearTable(rig: Instance, gt: { [string]: string })
+	if type(gt) ~= "table" then return end
+	for s, id in pairs(gt) do if type(id) == "string" and #id > 0 then GearUtil.ApplySlot(rig, s, id) end end
 end
 
 return GearUtil
 ]=]
 guMod.Parent = root
-
-print("[f17_gameplay 06a] Installed GearUtil.")
+print("[f17_gameplay 06a] Installed GearUtil with PBR asset-loader hooks.")
