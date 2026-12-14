@@ -95,12 +95,24 @@ run("f17_screens/06_creator_look_step4.luau")
 run("f17_screens/08_creator_logic_main.luau")
 run("f17_screens/12_store_logic.luau")
 run("f17_hub/07_stage_and_viewport.luau")
+local server = ss:FindFirstChild("CosmeticsServer")
+local header = "local COOLDOWN_SEC = 0.2\n"
 for _, name in chunks do
 	local path = folder .. name
 	local source = fs.readFile(path)
 	assert(#source < 8000 and not source:find("\r", 1, true), name)
+	if name == "05_cosmetics_server.luau" then
+		local original = server.Source
+		run(path)
+		compile(server.Source, "CosmeticsServer patched with original header")
+		local first, last = original:find(header, 1, true)
+		assert(first and first > 1)
+		server.Source = header .. original:sub(1, first - 1) .. original:sub(last + 1)
+	end
 	run(path)
+	local installed = if name == "05_cosmetics_server.luau" then server.Source else nil
 	run(path)
+	if installed then assert(server.Source == installed and installed:sub(1, #header) == header) end
 	local embedded = 0
 	if tonumber(name:sub(1, 2)) <= 4 or name == "07_gear_view.luau" then
 		for block in source:gmatch("%[=%[(.-)%]=%]") do
@@ -114,12 +126,12 @@ end
 run("f17_hair/01_build_athletic_hair.luau")
 run("f17_hair/02_wire_athletic_hair.luau")
 run("f17_hair/02_wire_athletic_hair.luau")
-local server = ss:FindFirstChild("CosmeticsServer")
 local scope = table.clone(env)
 scope.script = server
 compile(server.Source, server.Name .. " patched", scope)()
 compile(storage:FindFirstChild("GridironQA_MatchArenaV3").Source, "QA match arena patched")
 print("Assembled CosmeticsServer and QA match arena compile OK")
+print("Gear installer accepts both CosmeticsServer layouts, including a first-line cooldown header")
 for _, name in { "CreatorStep4", "CreatorLogic", "StoreLogic", "StageAndViewport" } do
 	compile(mods:FindFirstChild(name).Source, name .. " patched")
 end
