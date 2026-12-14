@@ -65,6 +65,15 @@ end
 -- Never allows client requests to set Coins, XP, SkillPoints, OverallRating, Attributes, OwnedItems, or Wins/Losses.
 function Sync.ApplyClientPatch(profile, patch)
 	if not profile or type(patch) ~= "table" then return false, false end
+	local b, norm, br = patch.ActiveBuild, nil, BuilderRules
+	if type(b) == "table" then
+		if not br then local m = Config:FindFirstChild("BuilderRules"); if m and m:IsA("ModuleScript") then br = require(m); BuilderRules = br end end
+		if not br then return false, false, "BuilderRulesUnavailable" end
+		local okB, errB, n = br.ValidateBuild(b)
+		if not okB then return false, false, errB end
+		norm = n
+	end
+
 	local app = profile.Appearance or ProfileTemplate.DefaultAppearance()
 	profile.Appearance = app
 	local changed, unlockedBuild = false, false
@@ -85,44 +94,25 @@ function Sync.ApplyClientPatch(profile, patch)
 		end
 	end
 
-	local b = patch.ActiveBuild
-	if type(b) == "table" then
-		local br = BuilderRules
-		if not br then local m = Config:FindFirstChild("BuilderRules"); if m and m:IsA("ModuleScript") then br = require(m); BuilderRules = br end end
-		if br then
-			local okB, errB, norm = br.ValidateBuild(b)
-			if not okB then return false, false, errB end
-			profile.Position, profile.Build = norm.Position, norm.Build
-			profile.HeightInches, profile.WeightLbs = norm.HeightInches, norm.WeightLbs
-			profile.WingspanInches, profile.BodyType = norm.WingspanInches, norm.BodyType
-			profile.PotentialAttributes, profile.BuildPotential = norm.PotentialAttributes, norm.PotentialAttributes
-			profile.PotentialOVR = norm.PotentialOVR
-			profile.BadgeCounts = norm.Badges and norm.Badges.counts or nil
-			if profile.IsNew then
-				profile.Attributes = br.MakeStartingAttributes(norm.Position, norm.Build, norm.PotentialAttributes)
-				profile.OverallRating = Positions.CalculateOVR(norm.Position, profile.Attributes)
-				unlockedBuild = true
-			end
-			if BadgeConfig then profile.Badges = BadgeConfig.Evaluate(profile) end
-			profile.IsNew = false; changed = true
-		else
-			local pos = tostring(b.Position or b.position or "")
-			local bld = tostring(b.Build or b.build or b.Archetype or b.archetype or "")
-			if Positions.IsValid(pos) and Positions.Definitions[pos].builds[bld] then
-				local phys = Positions.GetPhysical(pos)
-				profile.Position = pos; profile.Build = bld
-				if phys then
-					local hi = tonumber(b.HeightInches or b.heightInches) or phys.height[3]
-					local wl = tonumber(b.WeightLbs or b.weightLbs) or phys.weight[3]
-					profile.HeightInches = math.clamp(math.floor(hi + 0.5), phys.height[1], phys.height[2])
-					profile.WeightLbs = math.clamp(math.floor(wl + 0.5), phys.weight[1], phys.weight[2])
-				end
-				if profile.IsNew then unlockedBuild = true end
-				profile.IsNew = false; changed = true
-			else
-				return false, false, "InvalidBuild"
+	if norm then
+		profile.Position, profile.Build = norm.Position, norm.Build
+		profile.HeightInches, profile.WeightLbs = norm.HeightInches, norm.WeightLbs
+		profile.WingspanInches, profile.BodyType = norm.WingspanInches, norm.BodyType
+		profile.PotentialAttributes, profile.BuildPotential = norm.PotentialAttributes, norm.PotentialAttributes
+		profile.PotentialOVR = norm.PotentialOVR
+		profile.BadgeCounts = norm.Badges and norm.Badges.counts or nil
+		if profile.IsNew then
+			profile.Attributes = br.MakeStartingAttributes(norm.Position, norm.Build, norm.PotentialAttributes)
+			unlockedBuild = true
+		elseif type(profile.Attributes) == "table" and type(norm.PotentialAttributes) == "table" then
+			for a, cap in pairs(norm.PotentialAttributes) do
+				local cur = tonumber(profile.Attributes[a])
+				if cur and cur > cap then profile.Attributes[a] = cap end
 			end
 		end
+		profile.OverallRating = Positions.CalculateOVR(norm.Position, profile.Attributes)
+		if BadgeConfig then profile.Badges = BadgeConfig.Evaluate(profile) end
+		profile.IsNew = false; changed = true
 	end
 
 	return changed, unlockedBuild, nil
