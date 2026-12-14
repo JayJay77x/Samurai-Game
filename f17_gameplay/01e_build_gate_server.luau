@@ -59,9 +59,9 @@ if mmSrv and mmSrv:IsA("Script") then
 		local members = if party then party.members else { userId }
 		for _, mid in ipairs(members) do
 			local mp = playerFor(mid)
-			if mp then
-				local okB, errB = DM.RequireBuild(mp, tostring(mode or "Match"))
-				if not okB then return false, errB or "BuildRequired" end
+			if mp and not DM.HasBuild(mp) then
+				DM.RequireBuild(mp, tostring(mode or "Match"))
+				return false, "BuildRequired"
 			end
 		end
 	end

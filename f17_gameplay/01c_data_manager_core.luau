@@ -72,20 +72,21 @@ end
 
 function DataManager.MarkDirty(pl)
 	local s = sessions[pl.UserId]
-	if s then s.dirty = true; ProfileSync.ApplyAttributes(pl, s) end
+	if s then s.dirty = true; s.rev = (s.rev or 0) + 1; ProfileSync.ApplyAttributes(pl, s) end
 end
 
 local function saveSession(s, reason)
 	if not s.profile or not store then return false end
 	if s.loadFailed then
-		warn("[GRIDIRON.DataManager] Skipping save for " .. s.name .. " (loadFailed) " .. tostring(reason))
+		warn("[GRIDIRON.DataManager] Skip save " .. s.name .. " (loadFailed)")
 		return false
 	end
+	local rev = s.rev or 0
 	s.profile.LastSaved = os.time()
 	local ok = retryCall("SaveAsync " .. s.name .. " (" .. tostring(reason) .. ")", WRITE_RETRIES, function()
 		store:SetAsync(s.key, s.profile)
 	end)
-	if ok then s.dirty = false; s.lastSave = os.clock() end
+	if ok then if (s.rev or 0) == rev then s.dirty = false end; s.lastSave = os.clock() end
 	return ok
 end
 
@@ -99,7 +100,7 @@ function DataManager.ApplyClientPatch(pl, patch)
 	local s = DataManager.GetSession(pl)
 	if not s or not s.profile then return false, false end
 	local changed, unlockedBuild = ProfileSync.ApplyClientPatch(s.profile, patch)
-	if changed then s.dirty = true; ProfileSync.ApplyAttributes(pl, s) end
+	if changed then s.dirty = true; s.rev = (s.rev or 0) + 1; ProfileSync.ApplyAttributes(pl, s) end
 	return changed, unlockedBuild
 end
 
@@ -132,7 +133,7 @@ function DataManager.RecordMatchOutcome(pl, won, _mode, matchId)
 	end
 	s.profile.CareerStats.GamesPlayed += 1
 	if won then s.profile.CareerStats.Wins += 1 else s.profile.CareerStats.Losses += 1 end
-	s.dirty = true; ProfileSync.ApplyAttributes(pl, s)
+	s.dirty = true; s.rev = (s.rev or 0) + 1; ProfileSync.ApplyAttributes(pl, s)
 	task.spawn(saveSession, s, "match_outcome")
 	return true, s.profile.CareerStats.Wins, s.profile.CareerStats.Losses
 end
@@ -151,16 +152,11 @@ local function onPlayerAdded(pl)
 	pl:SetAttribute("ProfileLoaded", false)
 	local ok, data = retryCall("GetAsync " .. pl.Name, READ_RETRIES, function() return store:GetAsync(key) end)
 	if pl.Parent ~= Players then return end
-	local session
-	if ok and type(data) == "table" then
-		session = { name = pl.Name, key = key, profile = ProfileTemplate.Sanitize(data, pl.Name), dirty = false, loadFailed = false, lastSave = os.clock() }
-	elseif ok and data == nil then
-		session = { name = pl.Name, key = key, profile = ProfileTemplate.Get(pl.Name), dirty = false, loadFailed = false, lastSave = 0 }
-	else
-		session = { name = pl.Name, key = key, profile = ProfileTemplate.Get(pl.Name), dirty = false, loadFailed = true, lastSave = 0 }
-		session.profile.StoreFailed = true
-	end
-	sessions[uid] = session; seenMatches[uid] = {}
+	local prof = (ok and type(data) == "table") and ProfileTemplate.Sanitize(data, pl.Name) or ProfileTemplate.Get(pl.Name)
+	local lf = not ok
+	if lf then prof.StoreFailed = true end
+	local session = { name = pl.Name, key = key, profile = prof, dirty = false, rev = 0, loadFailed = lf, lastSave = (ok and type(data) == "table") and os.clock() or 0 }
+	sessions[uid], seenMatches[uid] = session, {}
 	ProfileSync.ApplyAttributes(pl, session)
 	pl:SetAttribute("ProfileLoaded", true)
 	local r = getRem("PlayerProfileLoaded")

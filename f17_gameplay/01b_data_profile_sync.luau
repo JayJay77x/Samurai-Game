@@ -92,7 +92,11 @@ function Sync.ApplyClientPatch(profile, patch)
 				local wl = tonumber(b.WeightLbs or b.weightLbs) or phys.weight[3]
 				profile.HeightInches = math.clamp(math.floor(hi + 0.5), phys.height[1], phys.height[2])
 				profile.WeightLbs = math.clamp(math.floor(wl + 0.5), phys.weight[1], phys.weight[2])
+				local ws = tonumber(b.WingspanInches or b.wingspanInches) or (profile.HeightInches + 2)
+				profile.WingspanInches = math.clamp(math.floor(ws + 0.5), phys.height[1] - 4, phys.height[2] + 8)
 			end
+			local bt = tostring(b.BodyType or b.bodyType or profile.BodyType or "Athletic")
+			if ({ Slim = true, Athletic = true, Muscular = true, Heavy = true })[bt] then profile.BodyType = bt end
 			if profile.IsNew then unlockedBuild = true end
 			profile.IsNew = false; changed = true
 		end

@@ -1,11 +1,11 @@
 -- f17_gameplay/01a_data_profile_schema.luau (<8KB): remotes + DataSystems.ProfileTemplate.
 
 local RS, SSS, SS = game:GetService("ReplicatedStorage"), game:GetService("ServerScriptService"), game:GetService("ServerStorage")
-local function ensure(parent: Instance, cls: string, name: string): Instance
-	local ex = parent:FindFirstChild(name)
-	if ex and ex:IsA(cls) then return ex end
-	if ex then ex:Destroy() end
-	local i = Instance.new(cls); i.Name = name; i.Parent = parent; return i
+local function ensure(p: Instance, c: string, n: string): Instance
+	local e = p:FindFirstChild(n)
+	if e and e:IsA(c) then return e end
+	if e then e:Destroy() end
+	local i = Instance.new(c); i.Name, i.Parent = n, p; return i
 end
 for _, s in ipairs({ "DataManager", "DataProfileSchema" }) do local f = SSS:FindFirstChild(s); if f then f:Destroy() end end
 for _, r in ipairs({
@@ -28,19 +28,19 @@ local EQUIP_SLOTS = { "Helmet", "Jersey", "Cleats", "Gloves", "ShoulderPads", "A
 local GEAR_SLOTS = { Helmet = "", Facemask = "", Visor = "", LeftArm = "", RightArm = "", LeftGlove = "", RightGlove = "", LeftLeg = "", RightLeg = "", Socks = "GDCrewWhite", Cleats = "GDCleatWhite" }
 local STAT_KEYS = { "GamesPlayed", "Wins", "Losses", "PassingYards", "PassingTDs", "Interceptions", "Receptions", "ReceivingYards", "ReceivingTDs", "RushYards", "RushTDs", "Tackles", "Sacks", "InterceptionsDef", "PassBreakups", "FirstDowns", "FieldGoals", "Punts", "FumblesRecovered" }
 
-local function clampInt(v, lo, hi) return math.clamp(math.floor((tonumber(v) or 0) + 0.5), lo, hi) end
+local function ci(v, lo, hi) return math.clamp(math.floor((tonumber(v) or 0) + 0.5), lo, hi) end
 function T.EquipmentSlots() return EQUIP_SLOTS end
 function T.StatKeys() return STAT_KEYS end
 
 function T.ToRGB(v, fb)
 	if typeof(v) == "Color3" then return { math.round(v.R * 255), math.round(v.G * 255), math.round(v.B * 255) } end
-	if type(v) == "table" and type(v[1]) == "number" then return { clampInt(v[1], 0, 255), clampInt(v[2] or 0, 0, 255), clampInt(v[3] or 0, 0, 255) } end
+	if type(v) == "table" and type(v[1]) == "number" then return { ci(v[1], 0, 255), ci(v[2] or 0, 0, 255), ci(v[3] or 0, 0, 255) } end
 	return fb
 end
 
 function T.ToColor3(v, fb)
 	if typeof(v) == "Color3" then return v end
-	if type(v) == "table" and type(v[1]) == "number" then return Color3.fromRGB(clampInt(v[1], 0, 255), clampInt(v[2] or 0, 0, 255), clampInt(v[3] or 0, 0, 255)) end
+	if type(v) == "table" and type(v[1]) == "number" then return Color3.fromRGB(ci(v[1], 0, 255), ci(v[2] or 0, 0, 255), ci(v[3] or 0, 0, 255)) end
 	return fb
 end
 
@@ -53,7 +53,7 @@ function T.Get(playerName)
 	local p = {
 		Version = T.VERSION, PlayerName = playerName or "Athlete", Position = "QB", Build = "PocketPasser",
 		OverallRating = 65, Attributes = Positions.MakeAttributeSet("QB", 65, nil, 25, 99),
-		HeightInches = phys.height[3], WeightLbs = phys.weight[3],
+		HeightInches = phys.height[3], WeightLbs = phys.weight[3], WingspanInches = phys.height[3] + 2, BodyType = "Athletic",
 		XP = 0, Level = 1, SkillPoints = 3, Coins = 500, IsNew = true,
 		OwnedItems = {}, Badges = {}, Equipment = {}, CareerStats = {}, MatchHistory = {},
 		Appearance = T.DefaultAppearance(), Settings = { Music = true, SFX = true }, CreatedAt = os.time(), LastSaved = 0,
@@ -83,13 +83,16 @@ function T.Sanitize(data, playerName)
 	local def = Positions.Definitions[d.Position]
 	d.Build = def.builds[d.Build] and d.Build or (d.Position == "QB" and "PocketPasser" or next(def.builds))
 	local phys = Positions.GetPhysical(d.Position)
-	if phys then d.HeightInches = clampInt(d.HeightInches, phys.height[1], phys.height[2]); d.WeightLbs = clampInt(d.WeightLbs, phys.weight[1], phys.weight[2]) end
+	if phys then
+		d.HeightInches, d.WeightLbs = ci(d.HeightInches, phys.height[1], phys.height[2]), ci(d.WeightLbs, phys.weight[1], phys.weight[2])
+		d.WingspanInches = ci(d.WingspanInches or (d.HeightInches + 2), phys.height[1] - 4, phys.height[2] + 8)
+	end
+	local bt = tostring(d.BodyType or "Athletic")
+	d.BodyType = ({ Slim = 1, Athletic = 1, Muscular = 1, Heavy = 1 })[bt] and bt or "Athletic"
 	local attrs = {}
-	for a in pairs(Positions.AttributeMeta) do attrs[a] = clampInt(d.Attributes and d.Attributes[a], T.MIN_ATTR, T.MAX_ATTR) end
+	for a in pairs(Positions.AttributeMeta) do attrs[a] = ci(d.Attributes and d.Attributes[a], T.MIN_ATTR, T.MAX_ATTR) end
 	d.Attributes = attrs
-	d.XP = clampInt(d.XP, 0, T.MAX_XP); d.Level = clampInt(d.Level, 1, 99)
-	d.SkillPoints = clampInt(d.SkillPoints, 0, 999); d.Coins = clampInt(d.Coins, 0, T.MAX_COINS)
-	d.OverallRating = clampInt(d.OverallRating, 25, 99); d.IsNew = d.IsNew ~= false
+	d.XP, d.Level, d.SkillPoints, d.Coins, d.OverallRating, d.IsNew = ci(d.XP, 0, T.MAX_XP), ci(d.Level, 1, 99), ci(d.SkillPoints, 0, 999), ci(d.Coins, 0, T.MAX_COINS), ci(d.OverallRating, 25, 99), d.IsNew ~= false
 
 	local owned, oc = {}, 0
 	if type(d.OwnedItems) == "table" then
@@ -99,7 +102,7 @@ function T.Sanitize(data, playerName)
 
 	local badges = {}
 	if type(d.Badges) == "table" then
-		for _, b in ipairs(d.Badges) do if type(b) == "table" and type(b.id) == "string" and #b.id <= 48 then table.insert(badges, { id = b.id, tier = clampInt(b.tier, 1, 4) }) end end
+		for _, b in ipairs(d.Badges) do if type(b) == "table" and type(b.id) == "string" and #b.id <= 48 then table.insert(badges, { id = b.id, tier = ci(b.tier, 1, 4) }) end end
 	end
 	d.Badges = badges
 
@@ -108,30 +111,28 @@ function T.Sanitize(data, playerName)
 	d.Equipment = eq
 
 	local stats = {}
-	for _, k in ipairs(STAT_KEYS) do stats[k] = clampInt(d.CareerStats and d.CareerStats[k], 0, 1000000) end
+	for _, k in ipairs(STAT_KEYS) do stats[k] = ci(d.CareerStats and d.CareerStats[k], 0, 1000000) end
 	d.CareerStats = stats
 
 	local hist = {}
 	if type(d.MatchHistory) == "table" then
 		for i, h in ipairs(d.MatchHistory) do
 			if i > 10 then break end
-			if type(h) == "table" then table.insert(hist, { Mode = tostring(h.Mode or "2v2"), Score = clampInt(h.Score, 0, 999), OppScore = clampInt(h.OppScore, 0, 999), Won = h.Won == true, XP = clampInt(h.XP, 0, 100000), Coins = clampInt(h.Coins, 0, 100000), Time = clampInt(h.Time, 0, os.time() + 60) }) end
+			if type(h) == "table" then table.insert(hist, { Mode = tostring(h.Mode or "2v2"), Score = ci(h.Score, 0, 999), OppScore = ci(h.OppScore, 0, 999), Won = h.Won == true, XP = ci(h.XP, 0, 100000), Coins = ci(h.Coins, 0, 100000), Time = ci(h.Time, 0, os.time() + 60) }) end
 		end
 	end
 	d.MatchHistory = hist
 
 	local defA, rawA, gear = T.DefaultAppearance(), (type(d.Appearance) == "table" and d.Appearance or {}), table.clone(GEAR_SLOTS)
 	if type(rawA.EquippedGear) == "table" then
-		for k in pairs(gear) do if type(rawA.EquippedGear[k]) == "string" and #rawA.EquippedGear[k] <= 48 then gear[k] = rawA.EquippedGear[k] end end
+		for k in pairs(gear) do local v = rawA.EquippedGear[k]; if type(v) == "string" and #v <= 48 then gear[k] = v end end
 	end
+	local function cs(v, fb, ne) return (type(v) == "string" and #v <= 48 and (not ne or #v > 0)) and v or fb end
 	d.Appearance = {
-		SkinTone = T.ToRGB(rawA.SkinTone, defA.SkinTone),
-		Hair = (type(rawA.Hair) == "string" and #rawA.Hair <= 48) and rawA.Hair or defA.Hair,
-		HairColor = T.ToRGB(rawA.HairColor, defA.HairColor),
-		FacialHair = (type(rawA.FacialHair) == "string" and #rawA.FacialHair <= 48) and rawA.FacialHair or defA.FacialHair,
+		SkinTone = T.ToRGB(rawA.SkinTone, defA.SkinTone), Hair = cs(rawA.Hair, defA.Hair),
+		HairColor = T.ToRGB(rawA.HairColor, defA.HairColor), FacialHair = cs(rawA.FacialHair, defA.FacialHair),
 		FacialHairColor = T.ToRGB(rawA.FacialHairColor, defA.FacialHairColor),
-		EquippedOutfit = (type(rawA.EquippedOutfit) == "string" and #rawA.EquippedOutfit > 0 and #rawA.EquippedOutfit <= 48) and rawA.EquippedOutfit or defA.EquippedOutfit,
-		EquippedGear = gear,
+		EquippedOutfit = cs(rawA.EquippedOutfit, defA.EquippedOutfit, true), EquippedGear = gear,
 	}
 	if type(d.Settings) ~= "table" then d.Settings = {} end
 	d.Settings.Music = d.Settings.Music ~= false; d.Settings.SFX = d.Settings.SFX ~= false; d.Version = T.VERSION

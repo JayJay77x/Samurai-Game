@@ -78,10 +78,14 @@ player:GetAttributeChangedSignal("IsSprinting"):Connect(function()
 	end
 end)
 
+local prevCamType, prevCamCF = nil, nil
 local function restoreGameplayCamera()
 	local cam = workspace.CurrentCamera
 	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 	if cam then
+		if cam.CameraType == Enum.CameraType.Scriptable then
+			prevCamType, prevCamCF = cam.CameraType, cam.CFrame
+		end
 		cam.CameraType = Enum.CameraType.Custom
 		if hum then cam.CameraSubject = hum end
 	end
@@ -95,7 +99,12 @@ local function toggleMenu()
 	if root and root:IsA("GuiObject") then
 		root.Visible = not root.Visible
 		if ph and ph:IsA("GuiObject") then ph.Visible = not root.Visible end
-		if not root.Visible then restoreGameplayCamera() end
+		if not root.Visible then
+			restoreGameplayCamera()
+		elseif prevCamType == Enum.CameraType.Scriptable and workspace.CurrentCamera then
+			workspace.CurrentCamera.CameraType = prevCamType
+			if prevCamCF then workspace.CurrentCamera.CFrame = prevCamCF end
+		end
 	end
 end
 
