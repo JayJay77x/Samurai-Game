@@ -56,8 +56,10 @@ for i, c in ipairs(cards) do
 	corner(card, 16); stroke(card, c[8], c[9], 0.1)
 
 	local bg = mk("Frame", card, { Name = "Backdrop", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromHex("#FFFFFF"), BackgroundTransparency = 0.08, BorderSizePixel = 0, ZIndex = 1 })
+	corner(bg, 16)
 	mk("UIGradient", bg, { Rotation = 135, Color = ColorSequence.new(Color3.fromHex(c[6]), Color3.fromHex(c[7])) })
-	mk("Frame", card, { Name = "TopAccent", Size = UDim2.new(1, 0, 0, 3), BackgroundColor3 = Color3.fromHex(c[2]), BorderSizePixel = 0, ZIndex = 6 })
+	local accent = mk("Frame", card, { Name = "TopAccent", Size = UDim2.new(1, -36, 0, 3), Position = UDim2.new(0.5, 0, 0, 2), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = Color3.fromHex(c[2]), BorderSizePixel = 0, ZIndex = 6 })
+	corner(accent, 2)
 
 	local beam = mk("Frame", card, { Size = UDim2.new(0.45, 0, 1.5, 0), Position = UDim2.fromScale(0.62, -0.2), Rotation = 18, BackgroundColor3 = Color3.fromHex(c[2]), BackgroundTransparency = 0.9, BorderSizePixel = 0, ZIndex = 1 })
 	mk("UIGradient", beam, { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(1, 1) }) })

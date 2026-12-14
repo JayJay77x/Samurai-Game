@@ -21,13 +21,6 @@ for _, n in ipairs({ "SeasonTag", "Header", "HeaderDivider" }) do
 	if old then old:Destroy() end
 end
 
-local sTag = mk("TextLabel", root, {
-	Name = "SeasonTag", Size = UDim2.fromOffset(220, 18), Position = UDim2.new(0.5, 0, 0, 14), AnchorPoint = Vector2.new(0.5, 0),
-	BackgroundColor3 = Color3.fromHex("#0B111E"), BackgroundTransparency = 0.25,
-	Font = Enum.Font.GothamBold, TextSize = 10, TextColor3 = Color3.fromHex("#FACC15"), Text = "GRIDIRON · SEASON 01",
-})
-corner(sTag, 9); stroke(sTag, "#29354B", 1, 0.35)
-
 local hdr = mk("Frame", root, { Name = "Header", Size = UDim2.new(1, -64, 0, 56), Position = UDim2.fromOffset(32, 64), BackgroundTransparency = 1 })
 
 local brand = mk("Frame", hdr, { Name = "BrandBlock", Size = UDim2.fromOffset(192, 52), Position = UDim2.fromOffset(0, 2), BackgroundTransparency = 1 })
@@ -37,7 +30,7 @@ mk("UIGradient", crest, { Rotation = 135, Color = ColorSequence.new(Color3.fromH
 mk("TextLabel", crest, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 16, RichText = true, Text = "<i>GD</i>", TextColor3 = Color3.fromHex("#090D16") })
 
 mk("TextLabel", brand, { Name = "Wordmark", Size = UDim2.fromOffset(146, 26), Position = UDim2.fromOffset(48, 4), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 23, RichText = true, Text = "<i>GRIDIRON</i>", TextColor3 = Color3.fromHex("#FFFFFF"), TextXAlignment = Enum.TextXAlignment.Left })
-mk("TextLabel", brand, { Name = "SubBrand", Size = UDim2.fromOffset(146, 14), Position = UDim2.fromOffset(49, 30), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 9, TextColor3 = Color3.fromHex("#FACC15"), Text = "NIGHT SERIES · PARK", TextXAlignment = Enum.TextXAlignment.Left })
+mk("TextLabel", brand, { Name = "SubBrand", Size = UDim2.fromOffset(146, 14), Position = UDim2.fromOffset(49, 30), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 9, TextColor3 = Color3.fromHex("#FACC15"), Text = "SEASON 01 · NIGHT PARK", TextXAlignment = Enum.TextXAlignment.Left })
 
 mk("Frame", hdr, { Size = UDim2.fromOffset(1, 36), Position = UDim2.fromOffset(202, 10), BackgroundColor3 = Color3.fromHex("#334155"), BackgroundTransparency = 0.25, BorderSizePixel = 0 })
 

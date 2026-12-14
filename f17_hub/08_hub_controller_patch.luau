@@ -1,6 +1,7 @@
--- f17_hub/07_hub_controller_patch.luau
+-- f17_hub/08_hub_controller_patch.luau
 -- Idempotent patch on top of f16: wires full-screen inverse scaling + CoreGui safe inset,
--- live 3D Hub card pose refresh, card hover highlights, and server-authoritative build gate.
+-- centered 3D Hub card poses, server-authoritative build gate (ProfileLoaded + HasGridironBuild),
+-- and honest empty-build ActiveBuildCard sync via BuildCardSync.
 
 local StarterGui = game:GetService("StarterGui")
 local gui = StarterGui:WaitForChild("GridironUI")
@@ -14,6 +15,7 @@ local function w(p: Instance, n: string): any return p:WaitForChild(n) end
 local mods = w(gui, "GridironUIModules")
 
 local Remotes, Stage = require(w(mods, "RemotesBridge")), require(w(mods, "StageAndViewport"))
+local BuildSync = require(w(mods, "BuildCardSync"))
 local Creator, StoreL = require(w(mods, "CreatorLogic")), require(w(mods, "StoreLogic"))
 local RepM, Match = require(w(mods, "RepAndModals")), require(w(mods, "MatchmakingLogic"))
 
@@ -30,8 +32,9 @@ local pTitle, pSub = w(hdr, "PageTitle") :: TextLabel, w(hdr, "PageSubtitle") ::
 local pChip, backB = w(w(hdr, "RightCluster"), "ProfileChip"), w(bot, "BackBtn") :: TextButton
 local grid, ac = w(hubV, "CardGrid") :: Frame, w(hubV, "ActiveBuildCard") :: Frame
 
-local open, pYaw, sYaw = true, 0, 0
+local open, pYaw, sYaw, lastBuild = true, 0, 0, nil
 local function hasBuild(): boolean return plr:GetAttribute("HasGridironBuild") == true end
+local function syncCard(b: any?) if b then lastBuild = b end; BuildSync.apply(ac, plr, lastBuild) end
 
 local function toast(msg: string, hex: string?)
 	local t = Instance.new("TextLabel")
@@ -41,7 +44,6 @@ local function toast(msg: string, hex: string?)
 	local st = Instance.new("UIStroke", t); st.Color = Color3.fromHex(hex or "#FACC15"); st.Thickness = 1.3
 	task.delay(2.8, function() if t.Parent then t:Destroy() end end)
 end
-
 local function gateMsg() toast("Create a build in MYPLAYER first to play!", "#FACC15") end
 
 local function fit() Stage.fitViewport(root, sc, hdr, hDiv, nav, views, grid, ac) end
@@ -98,8 +100,10 @@ local function setOpen(v: boolean)
 end
 
 plr:GetAttributeChangedSignal("HasGridironBuild"):Connect(function()
+	syncCard()
 	if hasBuild() then toast("Build confirmed — Play unlocked!", "#22C55E") end
 end)
+plr:GetAttributeChangedSignal("ProfileLoaded"):Connect(function() syncCard() end)
 
 for k in pairs(TABS) do
 	local b = nav:FindFirstChild("Tab_" .. k)
@@ -125,13 +129,9 @@ Stage.bindDragOrbit(sVp, function(d) sYaw += d; Stage.refreshViewport(sVp, sYaw)
 	refVps(); toast("Refreshed previews from StarterCharacter.", "#3B82F6")
 end)
 
-Creator.mount(creV, function(b)
-	if not b then return end
-	;(w(w(ac, "OVRCircle"), "OVRNum") :: TextLabel).Text = tostring(b.ovr)
-	;(w(ac, "BuildTitle") :: TextLabel).Text = "<i>" .. string.upper(b.style) .. "</i>"
-	;(w(ac, "BuildMeta") :: TextLabel).Text = string.format("%s · %d'%d\" · %d lbs", b.pos, math.floor(b.height / 12), b.height % 12, b.weight)
-end, function(sv)
+Creator.mount(creV, function(b) syncCard(b) end, function(sv)
 	if sv then
+		syncCard(sv)
 		toast(hasBuild() and ("Saved " .. sv.pos .. " " .. sv.style .. " — Ready to Play!") or "Build submitted — waiting for server confirmation.", hasBuild() and "#22C55E" or "#FACC15")
 	end
 	tab("HOME")
@@ -145,8 +145,8 @@ StoreL.mount({ storeView = stoV, Remotes = Remotes, toast = toast, refreshViewpo
 RepM.mount({ gui = gui, Remotes = Remotes, toast = toast })
 Match.mount({ playView = playV, queueBanner = qBan, Remotes = Remotes, toast = toast, setMenuOpen = setOpen })
 
-setOpen(true); tab("HOME")
+syncCard(); setOpen(true); tab("HOME")
 ]=]
 
 local ctrl = Instance.new("LocalScript"); ctrl.Name = "GridironUIController"; ctrl.Source = src; ctrl.Parent = gui
-print("[f17_hub 07] Patched GridironUIController (server-authoritative build gate, M-bypass blocked).")
+print("[f17_hub 08] Patched GridironUIController (empty-build sync + server gate).")
