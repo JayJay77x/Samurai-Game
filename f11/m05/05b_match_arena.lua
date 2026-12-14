@@ -3,7 +3,7 @@ if game.PlaceId ~= 113912396823399 or game:GetService("RunService"):IsRunning() 
 local storage = game:GetService("ServerStorage")
 local name = "GridironQA_MatchArenaV3"
 local source = [==[
--- GridironQA: physical football and end-zone detection v3
+-- GridironQA: physical football and end-zone detection v3.1
 local world = game:GetService("Workspace")
 local Arena = {}
 local up = Vector3.new(0, 1, 0)
@@ -182,12 +182,16 @@ end
 
 return Arena
 ]==]
-local existing = storage:FindFirstChild(name)
-if existing then
-	if not existing:IsA("ModuleScript") or existing.Source ~= source then warn(prefix .. "Arena path occupied.")
-	else print(prefix .. "Already installed.") end
-	return
+local module = storage:FindFirstChild(name)
+if module then
+	local header = module:IsA("ModuleScript") and module.Source:match("^[^\n]+")
+	if header == source:match("^[^\n]+") then return end
+	if header ~= "-- GridironQA: physical football and end-zone detection v3" then
+		warn(prefix .. "Arena path occupied.")
+		return
+	end
+else
+	module = Instance.new("ModuleScript")
 end
-local module = Instance.new("ModuleScript")
 module.Name, module.Source, module.Parent = name, source, storage
 print(prefix .. "Physical ball and end-zone detection ready.")

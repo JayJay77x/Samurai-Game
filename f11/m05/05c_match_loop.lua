@@ -1,9 +1,8 @@
 local prefix = "[GridironFix][05c] "
 if game.PlaceId ~= 113912396823399 or game:GetService("RunService"):IsRunning() then return end
 local storage = game:GetService("ServerStorage")
-local name = "GridironQA_SoloRuntimeV2"
 local source = [==[
--- GridironQA: six-stage solo runtime v3
+-- GridironQA: six-stage solo runtime v3.1
 local run = game:GetService("RunService")
 local world = game:GetService("Workspace")
 local players = game:GetService("Players")
@@ -193,13 +192,13 @@ end
 
 return Runtime
 ]==]
-local module = storage:FindFirstChild(name)
+local module = storage:FindFirstChild("GridironQA_SoloRuntimeV2")
 if not module or not module:IsA("ModuleScript") or not storage:FindFirstChild("GridironQA_MatchArenaV3")
 	or not storage:FindFirstChild("GridironQA_MatchProtocolV3") then warn(prefix .. "Apply 04a, 05a and 05b first."); return end
-if module.Source == source then print(prefix .. "Already upgraded."); return end
-if not module.Source:find("-- GridironQA: scored solo runtime v2", 1, true) then
-	warn(prefix .. "Runtime source differs.")
-	return
+local header = module.Source:match("^%-%- GridironQA: ([^\n]+)")
+if header == "six-stage solo runtime v3.1" then return end
+if header ~= "scored solo runtime v2" and header ~= "six-stage solo runtime v3" then
+	warn(prefix .. "Unknown runtime."); return
 end
 module.Source = source
 print(prefix .. "Run 05d.")
