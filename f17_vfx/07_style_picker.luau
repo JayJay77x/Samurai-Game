@@ -11,7 +11,7 @@ local playerGui = player:WaitForChild("PlayerGui")
 if playerGui:FindFirstChild("GridironVFXPicker") then return end
 
 local gui = Instance.new("ScreenGui")
-gui.Name, gui.DisplayOrder, gui.ResetOnSpawn, gui.Enabled = "GridironVFXPicker", 30, false, false
+gui.Name, gui.DisplayOrder, gui.ResetOnSpawn, gui.Enabled = "GridironVFXPicker", 60, false, false
 local request = Instance.new("BindableFunction")
 request.Name = "SetEquippedVFX"
 request.OnInvoke = function(style)

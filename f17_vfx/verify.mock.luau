@@ -215,6 +215,16 @@ assert(player:GetAttribute("EquippedVFX") == "EmeraldVolt")
 creator.Visible = false
 visibility:Fire()
 assert(not picker.Enabled)
+replica.Parent = nil
+local legacyRoot = make("Folder", "GridironUI", playerGui)
+local locker = make("ScreenGui", "Locker", legacyRoot)
+locker.DisplayOrder, locker.Enabled = 51, true
+playerGui.DescendantAdded:Fire(legacyRoot)
+assert(picker.Enabled and picker.DisplayOrder > locker.DisplayOrder and not picker.Styles.Visible)
+locker.Enabled = false
+visibility:Fire()
+assert(not picker.Enabled and not picker.Styles.Visible)
+print("Legacy Locker display order and closed state: OK")
 print("Locker/MyPlayer picker, validated equip, and default/fallback: OK")
 floor.Material = rbx.Enum.Material.Concrete
 match.Event:Fire({Action = "SpinMove", Character = character})
