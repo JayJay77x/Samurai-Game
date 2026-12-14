@@ -1,12 +1,6 @@
 -- f17_hub/08_hub_controller_patch.luau
--- Idempotent patch on top of f16: wires full-screen inverse scaling + CoreGui safe inset,
--- centered 3D previews, server-authoritative build gate (ProfileLoaded + HasGridironBuild),
--- border-only toast strokes (no text outline), and clean ToastHost / NavBar separation.
-
-local StarterGui = game:GetService("StarterGui")
-local gui = StarterGui:WaitForChild("GridironUI")
-local oldCtrl = gui:FindFirstChild("GridironUIController")
-if oldCtrl then oldCtrl:Destroy() end
+local gui = game:GetService("StarterGui"):WaitForChild("GridironUI")
+local o = gui:FindFirstChild("GridironUIController"); if o then o:Destroy() end
 
 local src = [=[
 local P, UIS = game:GetService("Players"), game:GetService("UserInputService")
@@ -90,9 +84,16 @@ local function tab(id: string)
 	if id == "HOME" or id == "MYPLAYER" or id == "STORE" then refVps() end
 end
 
+local pg = plr:FindFirstChildOfClass("PlayerGui")
+local function syncMatchHud()
+	local mh = pg and pg:FindFirstChild("GridironMatchHUD")
+	if mh and mh:IsA("ScreenGui") then mh.Enabled = not open end
+end
+if pg then pg.ChildAdded:Connect(function(ch) if ch.Name == "GridironMatchHUD" then task.defer(syncMatchHud) end end) end
+
 local function setOpen(v: boolean)
 	if not v and not hasBuild() then gateMsg(); v = true; tab("MYPLAYER") end
-	open = v; root.Visible = v; pHud.Visible = not v
+	open = v; root.Visible = v; pHud.Visible = not v; syncMatchHud()
 	for _, n in ipairs({ "StageVignette", "TopShade", "BottomShade" }) do
 		local f = gui:FindFirstChild(n)
 		if f and f:IsA("Frame") then f.Visible = v end
@@ -155,4 +156,4 @@ syncCard(); setOpen(true); tab("HOME")
 ]=]
 
 local ctrl = Instance.new("LocalScript"); ctrl.Name = "GridironUIController"; ctrl.Source = src; ctrl.Parent = gui
-print("[f17_hub 08] Patched GridironUIController (clean Luau syntax, Border toast stroke, ToastHost below views).")
+print("[f17_hub 08] OK")

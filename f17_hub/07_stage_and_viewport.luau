@@ -1,12 +1,14 @@
 -- f17_hub/07_stage_and_viewport.luau
--- Replaces StageAndViewport: sets stage Persistent, frames ShowcaseRig at ~72% X (desktop) / upper-center (portrait).
-
 local sg = game:GetService("StarterGui")
 local sm = workspace:FindFirstChild("GridironShowcaseStage")
-if sm and sm:IsA("Model") then sm.ModelStreamingMode = Enum.ModelStreamingMode.Persistent end
+if sm and sm:IsA("Model") then
+	sm.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+	local sr = sm:FindFirstChild("ShowcaseRig", true)
+	local h = sr and sr:IsA("Model") and (sr:FindFirstChild("HumanoidRootPart") or sr.PrimaryPart)
+	if h and h:IsA("BasePart") and h.CFrame.LookVector.Z < 0 then sr:PivotTo(sr:GetPivot() * CFrame.Angles(0, math.pi, 0)) end
+end
 local mods = sg:WaitForChild("GridironUI"):WaitForChild("GridironUIModules")
-local oldSv = mods:FindFirstChild("StageAndViewport")
-if oldSv then oldSv:Destroy() end
+local o = mods:FindFirstChild("StageAndViewport"); if o then o:Destroy() end
 
 local stageSrc = [=[
 local P, SP, UIS = game:GetService("Players"), game:GetService("StarterPlayer"), game:GetService("UserInputService")
@@ -92,6 +94,14 @@ end
 local function computeStageCFrame(): CFrame?
 	local stage = workspace:FindFirstChild("GridironShowcaseStage")
 	if not stage then return nil end
+	local cam = workspace.CurrentCamera
+	local mob = cam ~= nil and cam.ViewportSize.X < cam.ViewportSize.Y
+	if not mob then
+		local mk = stage:FindFirstChild("CameraMarkers")
+		local cp: Instance? = mk and (mk:FindFirstChild("Cam_Home") or mk:FindFirstChild("CameraPart") or mk:FindFirstChildOfClass("BasePart"))
+			or stage:FindFirstChild("Cam_Home", true) or stage:FindFirstChild("CameraPart", true)
+		if cp and cp:IsA("BasePart") then return cp.CFrame end
+	end
 	local rig = findStageRig(stage)
 	if rig then
 		local h = rig:FindFirstChild("HumanoidRootPart") or rig.PrimaryPart
@@ -99,17 +109,10 @@ local function computeStageCFrame(): CFrame?
 		local front = rigFront(rig)
 		local cr = (-front):Cross(Vector3.yAxis)
 		cr = (cr.Magnitude > 0.01) and cr.Unit or V3(-1, 0, 0)
-		local cam = workspace.CurrentCamera
-		local mob = cam ~= nil and cam.ViewportSize.X < cam.ViewportSize.Y
 		local xs, ly = mob and 0 or 2.5, mob and -1.1 or 0.15
-		local eye = pos + front * 10.5 - cr * (xs * 0.78) + V3(0, 0.8, 0)
-		local look = pos - cr * xs + V3(0, ly, 0)
-		return CFrame.lookAt(eye, look)
+		return CFrame.lookAt(pos + front * 10.5 - cr * (xs * 0.78) + V3(0, 0.8, 0), pos - cr * xs + V3(0, ly, 0))
 	end
-	local mk = stage:FindFirstChild("CameraMarkers")
-	local cp: Instance? = mk and (mk:FindFirstChild("Cam_Home") or mk:FindFirstChild("CameraPart") or mk:FindFirstChildOfClass("BasePart"))
-		or stage:FindFirstChild("Cam_Home", true) or stage:FindFirstChild("CameraPart", true)
-	return (cp and cp:IsA("BasePart")) and cp.CFrame or nil
+	return nil
 end
 
 function M.setShowcaseCamera(active: boolean)
@@ -172,4 +175,4 @@ return M
 ]=]
 
 local sv = Instance.new("ModuleScript"); sv.Name = "StageAndViewport"; sv.Source = stageSrc; sv.Parent = mods
-print("[f17_hub 07] Installed StageAndViewport (Persistent stage + right-42% rig framing).")
+print("[f17_hub 07] OK")
