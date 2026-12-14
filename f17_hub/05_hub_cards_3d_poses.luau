@@ -23,10 +23,10 @@ if playCard then
 	local art = mk("Frame", playCard, { Name = "CardArt", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 2 })
 	local sky = mk("Frame", art, { Size = U2(1, 0, 0.58, 0), BackgroundColor3 = C3("#FFFFFF"), BorderSizePixel = 0 })
 	mk("UIGradient", sky, { Rotation = 90, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, C3("#1D4E89")), ColorSequenceKeypoint.new(0.65, C3("#2563EB")), ColorSequenceKeypoint.new(1, C3("#14532D")) }) })
-	for _, gx in ipairs({ 0.24, 0.78 }) do
-		local g = mk("Frame", art, { Size = UDim2.fromOffset(92, 92), Position = UDim2.fromScale(gx, 0.22), AnchorPoint = V2(0.5, 0.5), BackgroundColor3 = C3("#FEF08A"), BackgroundTransparency = 0.62, BorderSizePixel = 0 })
-		cr(g, 46)
-		cr(mk("Frame", g, { Size = UDim2.fromOffset(24, 10), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = V2(0.5, 0.5), BackgroundColor3 = C3("#FFFFFF"), BackgroundTransparency = 0.15, BorderSizePixel = 0 }), 5)
+	for _, b in ipairs({ { 0.24, 16 }, { 0.76, -16 } }) do
+		local beam = mk("Frame", art, { Size = U2(0, 34, 0.9, 0), Position = UDim2.fromScale(b[1], 0.34), AnchorPoint = V2(0.5, 0.5), Rotation = b[2], BackgroundColor3 = C3("#FEF9C3"), BackgroundTransparency = 0.86, BorderSizePixel = 0 })
+		mk("UIGradient", beam, { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(1, 1) }) })
+		cr(mk("Frame", art, { Size = UDim2.fromOffset(18, 5), Position = UDim2.fromScale(b[1], 0.14), AnchorPoint = V2(0.5, 0.5), BackgroundColor3 = C3("#FFFFFF"), BackgroundTransparency = 0.12, BorderSizePixel = 0 }), 3)
 	end
 	local vp = mk("ViewportFrame", playCard, { Name = "CardViewport", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, LightColor = Color3.fromRGB(255, 255, 245), Ambient = Color3.fromRGB(185, 225, 205), LightDirection = V3(-0.2, -0.9, -0.4), ZIndex = 3 })
 	local wm = mk("WorldModel", vp, { Name = "WorldModel" })
@@ -70,13 +70,11 @@ local storeCard = grid:FindFirstChild("StoreCard")
 if storeCard then
 	clr(storeCard)
 	local art = mk("Frame", storeCard, { Name = "CardArt", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 2 })
-	local j = mk("Frame", art, { Size = U2(0.84, 0, 1.04, 0), Position = UDim2.fromScale(0.5, 0.56), AnchorPoint = V2(0.5, 0.5), BackgroundColor3 = C3("#E2D5D0"), BorderSizePixel = 0 })
-	cr(j, 28)
+	local j = mk("Frame", art, { Size = U2(0.84, 0, 0.86, 0), Position = UDim2.fromScale(0.5, 0.66), AnchorPoint = V2(0.5, 0.5), BackgroundColor3 = C3("#E2D5D0"), BorderSizePixel = 0 })
+	cr(j, 24)
 	mk("UIGradient", j, { Rotation = 105, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, C3("#F5ECE9")), ColorSequenceKeypoint.new(0.5, C3("#C9B3AE")), ColorSequenceKeypoint.new(1, C3("#7C5E5A")) }) })
-	local col = mk("Frame", j, { Size = UDim2.fromOffset(72, 34), Position = U2(0.5, 0, 0, -10), AnchorPoint = V2(0.5, 0), BackgroundColor3 = C3("#1F1216"), BorderSizePixel = 0 })
-	cr(col, 24); st(col, "#FFFFFF", 3, 0.35)
-	mk("TextLabel", j, { Size = U2(0.9, 0, 0, 34), Position = UDim2.fromScale(0.5, 0.34), AnchorPoint = V2(0.5, 0.5), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 26, Text = "GRIDIRON", TextColor3 = C3("#4C1D24") })
-	mk("TextLabel", j, { Size = U2(0.9, 0, 0, 58), Position = UDim2.fromScale(0.5, 0.64), AnchorPoint = V2(0.5, 0.5), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 50, Text = "24", TextColor3 = C3("#4C1D24"), TextTransparency = 0.12 })
+	mk("TextLabel", j, { Size = U2(0.9, 0, 0, 32), Position = UDim2.fromScale(0.5, 0.28), AnchorPoint = V2(0.5, 0.5), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 24, Text = "GRIDIRON", TextColor3 = C3("#4C1D24") })
+	mk("TextLabel", j, { Size = U2(0.9, 0, 0, 56), Position = UDim2.fromScale(0.5, 0.60), AnchorPoint = V2(0.5, 0.5), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 48, Text = "24", TextColor3 = C3("#4C1D24"), TextTransparency = 0.12 })
 end
 
 local spCard = grid:FindFirstChild("SeasonPassCard")

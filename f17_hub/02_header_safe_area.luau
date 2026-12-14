@@ -37,20 +37,20 @@ mk("Frame", hdr, { Size = UDim2.fromOffset(1, 36), Position = UDim2.fromOffset(2
 mk("TextLabel", hdr, { Name = "PageTitle", Size = UDim2.new(1, -616, 0, 28), Position = UDim2.fromOffset(218, 4), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 22, RichText = true, Text = "<i>WHAT ARE WE PLAYING?</i>", TextColor3 = Color3.fromHex("#FFFFFF"), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd })
 mk("TextLabel", hdr, { Name = "PageSubtitle", Size = UDim2.new(1, -616, 0, 16), Position = UDim2.fromOffset(218, 32), BackgroundTransparency = 1, Font = Enum.Font.GothamMedium, TextSize = 11, TextColor3 = Color3.fromHex("#94A3B8"), Text = "Pick one. Your build and your squad come with you.", TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd })
 
-local rc = mk("Frame", hdr, { Name = "RightCluster", Size = UDim2.fromOffset(392, 48), Position = UDim2.new(1, 0, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), BackgroundTransparency = 1 })
-mk("UIListLayout", rc, { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder })
+local rc = mk("Frame", hdr, { Name = "RightCluster", Size = UDim2.fromOffset(316, 48), Position = UDim2.new(1, 0, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), BackgroundTransparency = 1 })
+mk("UIListLayout", rc, { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder })
 
 local function statPill(name: string, badgeHex: string, sym: string, val: string, order: number, w: number)
 	local p = mk("Frame", rc, { Name = name, Size = UDim2.fromOffset(w, 34), BackgroundTransparency = 1, LayoutOrder = order })
 	local dot = mk("TextLabel", p, { Size = UDim2.fromOffset(24, 24), Position = UDim2.new(0, 0, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = Color3.fromHex(badgeHex), Font = Enum.Font.GothamBlack, TextSize = 11, TextColor3 = Color3.fromHex("#090D16"), Text = sym })
 	corner(dot, 12)
-	mk("TextLabel", p, { Name = "Value", Size = UDim2.new(1, -30, 1, 0), Position = UDim2.fromOffset(30, 0), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 14, TextColor3 = Color3.fromHex("#FFFFFF"), Text = val, TextXAlignment = Enum.TextXAlignment.Left })
+	mk("TextLabel", p, { Name = "Value", Size = UDim2.new(1, -28, 1, 0), Position = UDim2.fromOffset(28, 0), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 14, TextColor3 = Color3.fromHex("#FFFFFF"), Text = val, TextXAlignment = Enum.TextXAlignment.Left })
 end
 
-statPill("CoinsPill", "#FACC15", "C", "1,750", 1, 92)
-statPill("RepPill", "#A855F7", "R", "0", 2, 66)
+statPill("CoinsPill", "#FACC15", "C", "1,750", 1, 86)
+statPill("RepPill", "#A855F7", "R", "0", 2, 54)
 
-local chip = mk("TextButton", rc, { Name = "ProfileChip", Size = UDim2.fromOffset(196, 44), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, LayoutOrder = 3 })
+local chip = mk("TextButton", rc, { Name = "ProfileChip", Size = UDim2.fromOffset(148, 44), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, LayoutOrder = 3 })
 mk("TextLabel", chip, { Name = "PlayerName", Size = UDim2.new(1, -50, 0, 17), Position = UDim2.fromOffset(0, 6), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 13, TextColor3 = Color3.fromHex("#FFFFFF"), Text = "PLAYER", TextXAlignment = Enum.TextXAlignment.Right, TextTruncate = Enum.TextTruncate.AtEnd })
 mk("TextLabel", chip, { Name = "RepMeta", Size = UDim2.new(1, -50, 0, 14), Position = UDim2.fromOffset(0, 24), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 10, TextColor3 = Color3.fromHex("#FACC15"), Text = "ROOKIE · 0 REP", TextXAlignment = Enum.TextXAlignment.Right, TextTruncate = Enum.TextTruncate.AtEnd })
 local av = mk("ImageLabel", chip, { Name = "Avatar", Size = UDim2.fromOffset(38, 38), Position = UDim2.new(1, 0, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), BackgroundColor3 = Color3.fromHex("#1E293B"), Image = "" })

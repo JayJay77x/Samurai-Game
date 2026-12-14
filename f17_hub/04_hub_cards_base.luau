@@ -19,7 +19,8 @@ local function stroke(p: Instance, hex: string, thick: number, tr: number?)
 	return mk("UIStroke", p, { Color = Color3.fromHex(hex), Thickness = thick, Transparency = tr or 0, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
 end
 
-local grid = mk("Frame", hub, { Name = "CardGrid", Size = UDim2.new(0.54, 0, 1, 0), BackgroundTransparency = 1 })
+local grid = mk("Frame", hub, { Name = "CardGrid", Size = UDim2.new(0.54, 0, 1, 0), BackgroundTransparency = 1, ClipsDescendants = false })
+mk("UIPadding", grid, { PaddingTop = UDim.new(0, 3), PaddingBottom = UDim.new(0, 3), PaddingLeft = UDim.new(0, 3), PaddingRight = UDim.new(0, 3) })
 mk("UIGridLayout", grid, { CellSize = UDim2.new(0.5, -9, 0.5, -9), CellPadding = UDim2.fromOffset(18, 18), SortOrder = Enum.SortOrder.LayoutOrder })
 
 local cards = {
