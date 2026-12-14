@@ -97,14 +97,40 @@ function M.mount(ctx: { storeView: Frame, Remotes: any, toast: (string, string?)
 		end
 	end
 
+	local function addItem(raw: any, defCat: string, forceFree: boolean)
+		if type(raw) ~= "table" then return end
+		local id = tostring(raw.id or raw.Id or raw.Name or "")
+		if id == "" then return end
+		table.insert(items, {
+			id = id,
+			name = tostring(raw.name or raw.Name or raw.displayName or id),
+			category = string.upper(tostring(raw.category or raw.Category or raw.Slot or defCat)),
+			price = forceFree and 0 or (tonumber(raw.price or raw.Price or raw.Cost or 0) or 0),
+		})
+	end
+
 	task.spawn(function()
 		local cat = Remotes.getCosmeticsCatalog()
 		if type(cat) == "table" then
-			for k, v in pairs(cat) do if type(v) == "table" then v.id = v.id or tostring(k); table.insert(items, v) end end
+			if type(cat.Hairs) == "table" or type(cat.Outfits) == "table" then
+				for _, v in ipairs(cat.Outfits or {}) do addItem(v, "JERSEYS", false) end
+				for _, v in ipairs(cat.Hairs or {}) do addItem(v, "GLOVES", false) end
+			else
+				for k, v in pairs(cat) do if type(v) == "table" then v.id = v.id or tostring(k); addItem(v, "JERSEYS", false) end end
+			end
 		end
 		local okF, free = Remotes.getFreeCosmetics()
 		if okF and type(free) == "table" then
-			for k, v in pairs(free) do if type(v) == "table" then v.id = v.id or tostring(k); v.price = 0; table.insert(items, v) end end
+			if type(free.Equipped) == "table" then
+				if free.Equipped.Outfit and free.Equipped.Outfit ~= "" then equippedSet[tostring(free.Equipped.Outfit)] = true end
+				if free.Equipped.Hair and free.Equipped.Hair ~= "" then equippedSet[tostring(free.Equipped.Hair)] = true end
+			end
+			if type(free.Hairs) == "table" or type(free.Outfits) == "table" then
+				for _, v in ipairs(free.Outfits or {}) do addItem(v, "JERSEYS", true) end
+				for _, v in ipairs(free.Hairs or {}) do addItem(v, "GLOVES", true) end
+			else
+				for k, v in pairs(free) do if k ~= "Equipped" and type(v) == "table" then v.id = v.id or tostring(k); addItem(v, "JERSEYS", true) end end
+			end
 		end
 		renderStore()
 	end)
