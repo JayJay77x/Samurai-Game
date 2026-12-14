@@ -269,10 +269,15 @@ local function verify(builderDir, parkInstalled)
 		Instance = Instance, CFrame = CFrame, Enum = Enum, Vector3 = rbx.Vector3,
 		task = {delay = function(_, cb) table.insert(delayed, cb) end},
 	}
+	local poseCache = {}
 	env.require = function(module)
+		local isLibrary = module.Name:match("^GridironPro") ~= nil
+		if isLibrary and poseCache[module] then return poseCache[module] end
 		local scope = table.clone(env)
 		scope.script = module
-		return compile(module.Source, module.Name, scope)()
+		local result = compile(module.Source, module.Name, scope)()
+		if isLibrary then poseCache[module] = result end
+		return result
 	end
 	local function run(path) compile(fs.readFile(path), path, env)() end
 
@@ -296,7 +301,15 @@ local function verify(builderDir, parkInstalled)
 	end
 	local builderSource, animatorSource
 	for pass = 1, 2 do
-		for _, name in chunks do run(directory .. name) end
+		for i, name in chunks do
+			if pass == 2 and i == 7 then
+				local library = rs.GridironProCatching
+				local source, count = library.Source:gsub("local ready = {R={%-10", "local ready = {R={-22", 1)
+				assert(count == 1)
+				library.Source = source
+			end
+			run(directory .. name)
+		end
 		local B, A = env.require(builder), env.require(animator)
 		local folder = rs.GridironAnimations
 		if pass == 1 then
@@ -308,6 +321,9 @@ local function verify(builderDir, parkInstalled)
 			assert(folder.QBQuickSlant:GetAttribute("AssetId") == 456)
 		end
 		assert(folder.PowerHurdle == untouched and B.Ensure() == folder)
+		local opening = A.Blender.SampleSequence(folder.StrideCatch, 0).LowerTorso
+		local pitch = math.rad(if pass == 1 then -10 else -22)
+		nearFrame(opening, CFrame.new(0, -.1, 0) * CFrame.Angles(pitch, 0, 0))
 		if parkInstalled then assert(folder.JukeLeft:GetAttribute("AssetId") == "rbxassetid://123") end
 		assert(A.Resolve("QBThrow") == "QBQuickSlant" and A.Resolve("Pass Ball") == "QBQuickSlant")
 		assert(folder[A.Resolve("TDCelebration")]:GetAttribute("Group") == "Celebration")

@@ -11,7 +11,9 @@ assert(rs:FindFirstChild("GridironMotor6DBlender"), "Run pro chunk 06 first")
 local definitions = [==[
 -- BEGIN f17_pro definitions
 local function proGroup(suffix, moves)
-	local library = require(ReplicatedStorage:WaitForChild("GridironPro" .. suffix))
+	local snapshot = ReplicatedStorage:WaitForChild("GridironPro" .. suffix):Clone()
+	local library = require(snapshot)
+	snapshot:Destroy()
 	local proNames = Builder.ProNames
 	for _, row in moves do
 		local name, group, priority, fadeIn, fadeOut, cooldown, lock, looped = table.unpack(row)
