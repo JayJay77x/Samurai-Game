@@ -1,12 +1,12 @@
--- f17_gameplay/01c_data_manager_core.luau (<8KB): DataSystems.DataManager with Studio isolation.
+-- f17_gameplay/01c_data_manager_core.luau (<8KB): DataSystems.DataManager.
 local ds = game:GetService("ServerScriptService"):WaitForChild("DataSystems")
 local old = ds:FindFirstChild("DataManager"); if old then old:Destroy() end
 local mod = Instance.new("ModuleScript"); mod.Name = "DataManager"
 mod.Source = [=[
-local DSS, Players, RS, Run, SS = game:GetService("DataStoreService"), game:GetService("Players"), game:GetService("ReplicatedStorage"), game:GetService("RunService"), game:GetService("ServerStorage")
+local DSS, Pl, RS, Run, SS = game:GetService("DataStoreService"), game:GetService("Players"), game:GetService("ReplicatedStorage"), game:GetService("RunService"), game:GetService("ServerStorage")
 local PT, PS = require(script.Parent:WaitForChild("ProfileTemplate")), require(script.Parent:WaitForChild("ProfileSync"))
 
-local DM, LOG = {}, "[GRIDIRON.DataManager] "
+local DM, LOG, clk, tw = {}, "[GRIDIRON.DataManager] ", os.clock, task.wait
 local store, init, isS = nil, false, Run:IsStudio()
 local sess, loading, seen = {}, {}, {}
 
@@ -14,23 +14,25 @@ local function fire(n, pl, p) local r = RS:FindFirstChild(n); if r and r:IsA("Re
 local function dirty(pl, s) s.dirty = true; s.rev = (s.rev or 0) + 1; PS.ApplyAttributes(pl, s) end
 local function keyFor(pl) return isS and ("StudioTest_" .. tostring(SS:GetAttribute("GridironTestNamespace") or "studio") .. "_" .. pl.UserId) or ("Player_" .. pl.UserId) end
 
-local function noRetry(e) local s = tostring(e or ""):lower(); return s:find("502", 1, true) or s:find("403", 1, true) or s:find("api services", 1, true) or s:find("published", 1, true) end
-local function retry(what, tries, fn)
-	local err, m = nil, isS and math.min(tries, 2) or tries
+local function noRetry(e) if not isS then return false end; local s = tostring(e or ""):lower(); return s:find("502", 1, true) or s:find("403", 1, true) or s:find("api services", 1, true) or s:find("published", 1, true) end
+local function retry(w, n, fn)
+	local err, m = nil, isS and math.min(n, 2) or n
 	for i = 1, m do
 		local ok, res = pcall(fn); if ok then return true, res end
 		err = res; if noRetry(res) then break end
-		if i < m then task.wait((isS and 0.4 or 1.5) * i) end
+		if i < m then tw((isS and 0.4 or 1.5) * i) end
 	end
-	warn(LOG .. what .. " failed: " .. tostring(err)); return false, err
+	warn(LOG .. w .. ": " .. tostring(err)); return false, err
 end
 
 local function readTO(pl, key)
-	if not store then warn(LOG .. "No store; default " .. pl.Name); return false, "NoStore" end
+	if not store then warn(LOG .. "No store"); return false, "NoStore" end
+	local fn = function() return store:GetAsync(key) end
+	if not isS then return retry("Get " .. pl.Name, 3, fn) end
 	local done, ok, data = false, false, nil
-	task.spawn(function() ok, data = retry("GetAsync " .. pl.Name, 3, function() return store:GetAsync(key) end); done = true end)
-	local dl = os.clock() + (isS and 2.5 or 6)
-	while not done and os.clock() < dl do task.wait(0.05) end
+	task.spawn(function() ok, data = retry("Get " .. pl.Name, 2, fn); done = true end)
+	local dl = clk() + 2.5
+	while not done and clk() < dl do tw(0.05) end
 	if not done then warn(LOG .. "Timeout " .. pl.Name); return false, "Timeout" end
 	return ok, data
 end
@@ -42,9 +44,9 @@ function DM.SyncAttributes(pl) PS.ApplyAttributes(pl, sess[pl.UserId]) end
 
 function DM.GetSession(pl)
 	local u = pl.UserId
-	if init and not sess[u] and not loading[u] and pl.Parent == Players then task.spawn(loadPlayer, pl) end
-	local d = os.clock() + 10
-	while pl.Parent == Players and not sess[u] and os.clock() < d do task.wait(0.05) end
+	if init and not sess[u] and not loading[u] and pl.Parent == Pl then task.spawn(loadPlayer, pl) end
+	local d = clk() + 10
+	while pl.Parent == Pl and not sess[u] and clk() < d do tw(0.05) end
 	return sess[u]
 end
 function DM.GetProfile(pl) local s = DM.GetSession(pl); return s and s.profile or nil end
@@ -64,7 +66,7 @@ local function saveS(s, why)
 	if s.loadFailed then warn(LOG .. "Skip save " .. s.name .. " (loadFailed)"); return false end
 	local rev = s.rev or 0; s.profile.LastSaved = os.time()
 	local ok = retry("SaveAsync " .. s.name .. " (" .. tostring(why) .. ")", 3, function() store:SetAsync(s.key, s.profile) end)
-	if ok then if (s.rev or 0) == rev then s.dirty = false end; s.lastSave = os.clock() end
+	if ok then if (s.rev or 0) == rev then s.dirty = false end; s.lastSave = clk() end
 	return ok
 end
 
@@ -82,7 +84,7 @@ function DM.SaveAndAck(pl, patch)
 	if type(patch) == "table" then _, unl, err = DM.ApplyClientPatch(pl, patch) end
 	if err then return { ok = false, saved = false, hasBuild = s.profile.IsNew == false, error = err } end
 	local saved, th = true, false
-	if s.dirty then if unl or (os.clock() - (s.lastSave or 0)) >= 6 then saved = saveS(s, "client_save") else saved, th = false, true end end
+	if s.dirty then if unl or (clk() - (s.lastSave or 0)) >= 6 then saved = saveS(s, "client_save") else saved, th = false, true end end
 	local ack = { ok = true, saved = saved, throttled = th, hasBuild = s.profile.IsNew == false, profile = s.profile }
 	fire("PlayerProfileSaved", pl, ack); return ack
 end
@@ -104,36 +106,38 @@ end
 
 loadPlayer = function(pl)
 	local u = pl.UserId; if sess[u] or loading[u] then return end
-	loading[u] = true; local key = keyFor(pl); pl:SetAttribute("ProfileLoaded", false)
+	loading[u] = pl; local key = keyFor(pl); pl:SetAttribute("ProfileLoaded", false)
 	local ok, data = readTO(pl, key)
-	if pl.Parent ~= Players then loading[u] = nil; return end
-	local prof
+	if pl.Parent ~= Pl or loading[u] ~= pl then if loading[u] == pl then loading[u] = nil end; return end
+	local prof, sf = nil, false
 	if ok and type(data) == "table" then
 		local sok, sp = pcall(PT.Sanitize, data, pl.Name)
-		if sok and type(sp) == "table" then prof = sp else warn(LOG .. "Sanitize err: " .. tostring(sp)) end
+		if sok and type(sp) == "table" then prof = sp else sf = true; warn(LOG .. "Sanitize: " .. tostring(sp)) end
 	end
 	if not prof then prof = PT.Get(pl.Name) end
-	local lf = (not ok) or (data ~= nil and type(data) ~= "table")
-	if lf then prof.StoreFailed = true; warn(LOG .. "Default profile " .. pl.Name) end
-	local s = { name = pl.Name, key = key, profile = prof, dirty = false, rev = 0, loadFailed = lf, lastSave = (ok and type(data) == "table") and os.clock() or 0 }
+	local lf = (not ok) or sf or (data ~= nil and type(data) ~= "table")
+	if lf then prof.StoreFailed = true; warn(LOG .. "Default " .. pl.Name) end
+	local s = { name = pl.Name, key = key, profile = prof, dirty = false, rev = 0, loadFailed = lf, lastSave = (ok and not sf and type(data) == "table") and clk() or 0 }
 	sess[u], seen[u], loading[u] = s, {}, nil
-	local aok, ae = pcall(PS.ApplyAttributes, pl, s); if not aok then warn(LOG .. "ApplyAttributes err: " .. tostring(ae)) end
+	local aok, ae = pcall(PS.ApplyAttributes, pl, s); if not aok then warn(LOG .. "Attr: " .. tostring(ae)) end
 	pl:SetAttribute("ProfileLoaded", true); fire("PlayerProfileLoaded", pl, s.profile)
 end
 
 local function onRem(pl)
-	local u = pl.UserId; local s = sess[u]; loading[u] = nil
-	if s then if s.dirty and not s.loadFailed then saveS(s, "leave") end; sess[u], seen[u] = nil, nil end
+	local u = pl.UserId; local s = sess[u]
+	if loading[u] == pl then loading[u] = nil end
+	sess[u], seen[u] = nil, nil
+	if s and s.dirty and not s.loadFailed then saveS(s, "leave") end
 end
 
 function DM.Init()
 	if init then return end; init = true
 	local sn = isS and "GridironPlayerProfile_v2_StudioTest" or "GridironPlayerProfile_v2"
 	local sok, st = pcall(function() return DSS:GetDataStore(sn) end)
-	if sok then store = st else warn(LOG .. "GetDataStore failed (" .. sn .. "): " .. tostring(st)) end
-	Players.PlayerAdded:Connect(loadPlayer); Players.PlayerRemoving:Connect(onRem)
-	for _, p in ipairs(Players:GetPlayers()) do task.spawn(loadPlayer, p) end
-	task.spawn(function() while true do task.wait(120); for _, s in pairs(sess) do if s.dirty and not s.loadFailed then task.spawn(saveS, s, "autosave") end end end end)
+	if sok then store = st else warn(LOG .. "Store: " .. tostring(st)) end
+	Pl.PlayerAdded:Connect(loadPlayer); Pl.PlayerRemoving:Connect(onRem)
+	for _, p in ipairs(Pl:GetPlayers()) do task.spawn(loadPlayer, p) end
+	task.spawn(function() while true do tw(120); for _, s in pairs(sess) do if s.dirty and not s.loadFailed then task.spawn(saveS, s, "autosave") end end end end)
 	game:BindToClose(function() if isS then return end; for _, s in pairs(sess) do if s.dirty and not s.loadFailed then saveS(s, "shutdown") end end end)
 	print(LOG .. "Init (" .. sn .. ")")
 end
