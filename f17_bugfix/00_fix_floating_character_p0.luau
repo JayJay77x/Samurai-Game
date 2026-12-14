@@ -54,6 +54,7 @@ if camScr and camScr:IsA("LocalScript") then
 	local src = camScr.Source
 	if not src:find("-- f17_bugfix:p0_ground_rig", 1, true) then
 		local oldGround = [[local function groundRig(rig)
+	if not rig then return end
 	local basePos = standPoint and standPoint.Position or ORIGIN
 	rig:PivotTo(CFrame.new(basePos + Vector3.new(0, 3, 0)) * CFrame.Angles(0, yawOffset, 0))
 	local bcf, bsize = rig:GetBoundingBox()
@@ -79,6 +80,7 @@ local function getLowestFootY(rig)
 	return bcf.Position.Y - bsz.Y * 0.5
 end
 local function groundRig(rig)
+	if not rig then return end
 	local basePos = standPoint and standPoint.Position or ORIGIN
 	local turfTopY = getTurfTopY()
 	local curPiv = rig:GetPivot()
@@ -88,17 +90,22 @@ local function groundRig(rig)
 	rig:SetAttribute("BasePivotY", targetY)
 end]]
 		local s, e = string.find(src, oldGround, 1, true)
+		if not (s and e) then
+			s, e = string.find(src, "local function groundRig(rig).-rig:SetAttribute%(\"BasePivotY\", rig:GetPivot%(%).Position.Y%)\nend")
+		end
 		if s and e then
 			src = string.sub(src, 1, s - 1) .. newGround .. string.sub(src, e + 1)
+			local oldFall = 'local py = rig:GetAttribute("BasePivotY") or (ORIGIN.Y + 2.8)'
+			local newFall = 'local py = rig:GetAttribute("BasePivotY") or (getTurfTopY() + (rig:GetPivot().Position.Y - getLowestFootY(rig)))'
+			local s2, e2 = string.find(src, oldFall, 1, true)
+			if s2 and e2 then
+				src = string.sub(src, 1, s2 - 1) .. newFall .. string.sub(src, e2 + 1)
+			end
+			camScr.Source = src
+			print("[f17_bugfix 00] Patched GridironShowcaseCamera (zero hardcoded +3/+2.8 lift).")
+		else
+			warn("[f17_bugfix 00] GridironShowcaseCamera groundRig anchor not found; skipped patch.")
 		end
-		local oldFall = 'local py = rig:GetAttribute("BasePivotY") or (ORIGIN.Y + 2.8)'
-		local newFall = 'local py = rig:GetAttribute("BasePivotY") or (getTurfTopY() + (rig:GetPivot().Position.Y - getLowestFootY(rig)))'
-		local s2, e2 = string.find(src, oldFall, 1, true)
-		if s2 and e2 then
-			src = string.sub(src, 1, s2 - 1) .. newFall .. string.sub(src, e2 + 1)
-		end
-		camScr.Source = src
-		print("[f17_bugfix 00] Patched GridironShowcaseCamera (zero hardcoded +3/+2.8 lift).")
 	end
 end
 
