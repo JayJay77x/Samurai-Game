@@ -29,13 +29,22 @@ local function findAsset(name: any): Instance?
 	return (d and isAsset(d)) and d or nil
 end
 
-local function weldAsset(par: Instance, host: BasePart, src: Instance, tag: string): boolean
-	local cl = src:Clone(); cl:SetAttribute("GDPbrTag", tag)
-	if cl:IsA("Accessory") then
-		local hum = par:FindFirstChildOfClass("Humanoid")
-		if hum then hum:AddAccessory(cl) else cl.Parent = par end
-		return true
+local function addAcc(rig: Instance, src: Accessory, tag: string, pair: boolean)
+	local hum = rig:FindFirstChildOfClass("Humanoid")
+	local function m(c: Accessory) c:SetAttribute("GDPbrTag", tag); if hum then hum:AddAccessory(c) else c.Parent = rig end end
+	m(src:Clone()); if not pair then return end
+	local hL, hR = false, false
+	for _, d in ipairs(src:GetDescendants()) do if d:IsA("Attachment") then if d.Name:sub(1, 4) == "Left" then hL = true elseif d.Name:sub(1, 5) == "Right" then hR = true end end end
+	if hL ~= hR then
+		local c2 = src:Clone()
+		for _, d in ipairs(c2:GetDescendants()) do if d:IsA("Attachment") then d.Name = hL and d.Name:gsub("^Left", "Right") or d.Name:gsub("^Right", "Left") end end
+		m(c2)
 	end
+end
+
+local function weldAsset(par: Instance, host: BasePart, src: Instance, tag: string, pair: boolean?): boolean
+	if src:IsA("Accessory") then addAcc(par, src, tag, pair == true); return true end
+	local cl = src:Clone(); cl:SetAttribute("GDPbrTag", tag)
 	local base = cl:IsA("BasePart") and cl or (cl:IsA("Model") and (cl.PrimaryPart or cl:FindFirstChildWhichIsA("BasePart", true)))
 	if not base then cl:Destroy(); return false end
 	if cl:IsA("Model") then cl:PivotTo(host.CFrame) else base.CFrame = host.CFrame end
@@ -48,12 +57,12 @@ local function weldAsset(par: Instance, host: BasePart, src: Instance, tag: stri
 	cl.Parent = par; return true
 end
 
-function OutfitUtil.ApplyPbrAsset(rig: Instance, name: string, hostName: string): boolean
+function OutfitUtil.ApplyPbrAsset(rig: Instance, name: string, hostName: string, pair: boolean?): boolean
 	local src, host = findAsset(name), rig:FindFirstChild(hostName)
 	if not (src and host and host:IsA("BasePart")) then return false end
 	local f = rig:FindFirstChild("GDLayeredOutfit")
 	if not f then f = Instance.new("Folder"); f.Name, f.Parent = "GDLayeredOutfit", rig end
-	return weldAsset(src:IsA("Accessory") and rig or f, host, src, "Outfit_" .. name)
+	return weldAsset(src:IsA("Accessory") and rig or f, host, src, "Outfit_" .. name, pair)
 end
 
 function OutfitUtil.ClearOutfit(rig: Instance)
@@ -61,8 +70,11 @@ function OutfitUtil.ClearOutfit(rig: Instance)
 	for _, c in ipairs(rig:GetChildren()) do if c:GetAttribute("GDPbrTag") then c:Destroy() end end
 end
 
-local function strip(f: Instance, pre: { string })
-	for _, c in ipairs(f:GetChildren()) do for _, p in ipairs(pre) do if string.sub(c.Name, 1, #p) == p then c:Destroy(); break end end end
+local function strip(f: Instance, pre: { string }, exact: { [string]: boolean }?)
+	for _, c in ipairs(f:GetChildren()) do
+		if exact and exact[c.Name] then c:Destroy()
+		else for _, p in ipairs(pre) do if string.sub(c.Name, 1, #p) == p then c:Destroy(); break end end end
+	end
 end
 
 function OutfitUtil.ApplyOutfit(rig: Instance, of: Instance): boolean
@@ -105,13 +117,15 @@ function OutfitUtil.ApplyOutfit(rig: Instance, of: Instance): boolean
 	local cn = of:GetAttribute("CleatAsset") or "GD_FootballCleats"
 	if tn and OutfitUtil.ApplyPbrAsset(rig, tostring(tn), "UpperTorso") then hasTop = true end
 	if bn and OutfitUtil.ApplyPbrAsset(rig, tostring(bn), "LowerTorso") then hasBot = true end
-	if cn and OutfitUtil.ApplyPbrAsset(rig, tostring(cn), "LeftFoot") then
-		OutfitUtil.ApplyPbrAsset(rig, tostring(cn), "RightFoot"); hasCleats = true
+	local cs = cn and findAsset(tostring(cn))
+	if cs and OutfitUtil.ApplyPbrAsset(rig, tostring(cn), "LeftFoot", true) then
+		if not cs:IsA("Accessory") then OutfitUtil.ApplyPbrAsset(rig, tostring(cn), "RightFoot") end
+		hasCleats = true
 	end
 	if f then
 		if hasTop then strip(f, { "Shirt_", "Collar", "Slv_", "LSlv_", "GDFront", "GDBack" }) end
 		if hasBot then strip(f, { "Shorts_", "Bot_", "Str_", "Pnt_", "Draw" }) end
-		if hasCleats then strip(f, { "Cleat_", "Toe_", "Sole_", "Trim_", "L0", "L1", "L2", "S" }) end
+		if hasCleats then strip(f, { "Cleat_", "Toe_", "Sole_", "Trim_", "L0", "L1", "L2" }, { S = true }) end
 		local sa = of:FindFirstChildOfClass("SurfaceAppearance") or findAsset("GD_OutfitPBR")
 		if sa and sa:IsA("SurfaceAppearance") then
 			for _, d in ipairs(f:GetDescendants()) do if d:IsA("MeshPart") and not d:FindFirstChildOfClass("SurfaceAppearance") then sa:Clone().Parent = d end end
