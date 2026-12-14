@@ -60,7 +60,9 @@ if mmSrv and mmSrv:IsA("Script") then
 		for _, mid in ipairs(members) do
 			local mp = playerFor(mid)
 			if mp and not DM.HasBuild(mp) then
-				DM.RequireBuild(mp, tostring(mode or "Match"))
+				if mp:GetAttribute("ProfileLoaded") ~= true then return false, "ProfileLoading" end
+				local bgr = game:GetService("ReplicatedStorage"):FindFirstChild("BuildGateRejected")
+				if bgr and bgr:IsA("RemoteEvent") then bgr:FireClient(mp, { code = "BUILD_REQUIRED", mode = tostring(mode or "Match"), targetTab = "MYPLAYER", message = "Create a build in My Player before entering " .. tostring(mode or "Match") .. "." }) end
 				return false, "BuildRequired"
 			end
 		end
@@ -93,7 +95,7 @@ checkRemote.OnServerInvoke = function(player: Player, mode: string?)
 		ok = ok,
 		hasBuild = ok,
 		error = errCode,
-		targetTab = if ok then nil else "MY_PLAYER",
+		targetTab = if ok then nil else "MYPLAYER",
 	}
 end
 ]=]

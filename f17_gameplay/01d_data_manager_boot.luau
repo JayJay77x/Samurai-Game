@@ -5,7 +5,22 @@
 -- 2) Installs ServerScriptService.DataManagerBoot wiring GetPlayerProfile, SavePlayerProfile
 --    (with ack + throttle), and Ranked/Park match outcome hooks onto DataSystems.DataManager.
 
+local RS = game:GetService("ReplicatedStorage")
 local SSS = game:GetService("ServerScriptService")
+local SS = game:GetService("ServerStorage")
+
+local function ensure(p: Instance, c: string, n: string): Instance
+	local e = p:FindFirstChild(n)
+	if e and e:IsA(c) then return e end
+	if e then e:Destroy() end
+	local i = Instance.new(c); i.Name, i.Parent = n, p; return i
+end
+for _, r in ipairs({
+	{ RS, "RemoteFunction", "GetPlayerProfile" }, { RS, "RemoteFunction", "SavePlayerProfile" },
+	{ RS, "RemoteFunction", "CheckBuildGate" }, { RS, "RemoteEvent", "PlayerProfileLoaded" },
+	{ RS, "RemoteEvent", "PlayerProfileSaved" }, { RS, "RemoteEvent", "PlayerRecordUpdated" },
+	{ RS, "RemoteEvent", "BuildGateRejected" }, { SS, "BindableEvent", "RecordMatchResult" },
+}) do ensure(r[1], r[2], r[3]) end
 
 -- 1. Ensure Studio isolation on other DataStore users (idempotent)
 local function isolateStudioStore(scriptInst: Instance?, pattern: string, replacement: string, label: string)

@@ -33,40 +33,23 @@ local function retryCall(what, tries, fn)
 		lastErr = res
 		if i < tries then task.wait(RETRY_DELAY * i) end
 	end
-	warn(string.format("[GRIDIRON.DataManager] %s failed after %d tries: %s", what, tries, tostring(lastErr)))
+	warn(string.format("[GRIDIRON.DataManager] %s failed (%d): %s", what, tries, tostring(lastErr)))
 	return false, lastErr
 end
 
 function DataManager.IsTestMode() return Run:IsStudio() end
 
-function DataManager.SyncAttributes(pl)
-	ProfileSync.ApplyAttributes(pl, sessions[pl.UserId])
-end
-
-function DataManager.GetSession(pl)
-	local uid, dl = pl.UserId, os.clock() + LOAD_TIMEOUT
-	while pl.Parent == Players and not sessions[uid] and os.clock() < dl do task.wait(0.05) end
-	return sessions[uid]
-end
-
-function DataManager.GetProfile(pl)
-	local s = DataManager.GetSession(pl)
-	return s and s.profile or nil
-end
-
-function DataManager.HasBuild(pl)
-	local s = sessions[pl.UserId]
-	return s ~= nil and s.profile ~= nil and s.profile.IsNew == false
-end
+function DataManager.SyncAttributes(pl) ProfileSync.ApplyAttributes(pl, sessions[pl.UserId]) end
+function DataManager.GetSession(pl) local u, d = pl.UserId, os.clock() + LOAD_TIMEOUT; while pl.Parent == Players and not sessions[u] and os.clock() < d do task.wait(0.05) end; return sessions[u] end
+function DataManager.GetProfile(pl) local s = DataManager.GetSession(pl); return s and s.profile or nil end
+function DataManager.HasBuild(pl) local s = sessions[pl.UserId]; return s ~= nil and s.profile ~= nil and s.profile.IsNew == false end
 
 function DataManager.RequireBuild(pl, mode)
 	local s = DataManager.GetSession(pl)
 	if s and s.profile and s.profile.IsNew == false then return true, nil end
 	local m = tostring(mode or "Match")
 	local r = getRem("BuildGateRejected")
-	if r and r:IsA("RemoteEvent") then
-		r:FireClient(pl, { code = "BUILD_REQUIRED", mode = m, targetTab = "MY_PLAYER", message = "Create a build in My Player before entering " .. m .. "." })
-	end
+	if r and r:IsA("RemoteEvent") then r:FireClient(pl, { code = "BUILD_REQUIRED", mode = m, targetTab = "MYPLAYER", message = "Create a build in My Player before entering " .. m .. "." }) end
 	return false, "BuildRequired"
 end
 
@@ -90,25 +73,23 @@ local function saveSession(s, reason)
 	return ok
 end
 
-function DataManager.Save(pl, reason)
-	local s = sessions[pl.UserId]
-	if s then return saveSession(s, reason or "manual") end
-	return false
-end
+function DataManager.Save(pl, reason) local s = sessions[pl.UserId]; return s and saveSession(s, reason or "manual") or false end
 
 function DataManager.ApplyClientPatch(pl, patch)
 	local s = DataManager.GetSession(pl)
-	if not s or not s.profile then return false, false end
-	local changed, unlockedBuild = ProfileSync.ApplyClientPatch(s.profile, patch)
+	if not s or not s.profile then return false, false, "ProfileNotLoaded" end
+	local changed, unlockedBuild, err = ProfileSync.ApplyClientPatch(s.profile, patch)
+	if err then return false, false, err end
 	if changed then s.dirty = true; s.rev = (s.rev or 0) + 1; ProfileSync.ApplyAttributes(pl, s) end
-	return changed, unlockedBuild
+	return changed, unlockedBuild, nil
 end
 
 function DataManager.SaveAndAck(pl, patch)
 	local s = DataManager.GetSession(pl)
 	if not s or not s.profile then return { ok = false, saved = false, hasBuild = false, error = "ProfileNotLoaded" } end
-	local _, unlockedBuild = false, false
-	if type(patch) == "table" then _, unlockedBuild = DataManager.ApplyClientPatch(pl, patch) end
+	local _, unlockedBuild, err = false, false, nil
+	if type(patch) == "table" then _, unlockedBuild, err = DataManager.ApplyClientPatch(pl, patch) end
+	if err then return { ok = false, saved = false, hasBuild = s.profile.IsNew == false, error = err } end
 	local saved, throttled = true, false
 	if s.dirty then
 		if unlockedBuild or (os.clock() - (s.lastSave or 0)) >= CLIENT_SAVE_COOLDOWN then
@@ -153,7 +134,7 @@ local function onPlayerAdded(pl)
 	local ok, data = retryCall("GetAsync " .. pl.Name, READ_RETRIES, function() return store:GetAsync(key) end)
 	if pl.Parent ~= Players then return end
 	local prof = (ok and type(data) == "table") and ProfileTemplate.Sanitize(data, pl.Name) or ProfileTemplate.Get(pl.Name)
-	local lf = not ok
+	local lf = (not ok) or (data ~= nil and type(data) ~= "table")
 	if lf then prof.StoreFailed = true end
 	local session = { name = pl.Name, key = key, profile = prof, dirty = false, rev = 0, loadFailed = lf, lastSave = (ok and type(data) == "table") and os.clock() or 0 }
 	sessions[uid], seenMatches[uid] = session, {}
@@ -174,22 +155,13 @@ end
 function DataManager.Init()
 	if initialized then return end
 	initialized = true
-	local storeName = if Run:IsStudio() then TEST_STORE else PROD_STORE
-	store = DSS:GetDataStore(storeName)
-	Players.PlayerAdded:Connect(onPlayerAdded)
-	Players.PlayerRemoving:Connect(onPlayerRemoving)
+	local sn = if Run:IsStudio() then TEST_STORE else PROD_STORE
+	store = DSS:GetDataStore(sn)
+	Players.PlayerAdded:Connect(onPlayerAdded); Players.PlayerRemoving:Connect(onPlayerRemoving)
 	for _, p in ipairs(Players:GetPlayers()) do task.spawn(onPlayerAdded, p) end
-	task.spawn(function()
-		while true do
-			task.wait(AUTOSAVE_INTERVAL)
-			for _, s in pairs(sessions) do if s.dirty and not s.loadFailed then task.spawn(saveSession, s, "autosave") end end
-		end
-	end)
-	game:BindToClose(function()
-		if Run:IsStudio() then return end
-		for _, s in pairs(sessions) do if s.dirty and not s.loadFailed then saveSession(s, "shutdown") end end
-	end)
-	print("[GRIDIRON.DataManager] Initialized (store: " .. storeName .. ")")
+	task.spawn(function() while true do task.wait(AUTOSAVE_INTERVAL); for _, s in pairs(sessions) do if s.dirty and not s.loadFailed then task.spawn(saveSession, s, "autosave") end end end end)
+	game:BindToClose(function() if Run:IsStudio() then return end; for _, s in pairs(sessions) do if s.dirty and not s.loadFailed then saveSession(s, "shutdown") end end end)
+	print("[GRIDIRON.DataManager] Init (" .. sn .. ")")
 end
 
 return DataManager

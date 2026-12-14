@@ -14,7 +14,12 @@ mod.Source = [=[
 local Http = game:GetService("HttpService")
 local RS = game:GetService("ReplicatedStorage")
 local ProfileTemplate = require(script.Parent:WaitForChild("ProfileTemplate"))
-local Positions = require(RS:WaitForChild("Config"):WaitForChild("Positions"))
+local Config = RS:WaitForChild("Config")
+local Positions = require(Config:WaitForChild("Positions"))
+local bdgM = Config:FindFirstChild("BadgeConfig")
+local BadgeConfig = if bdgM and bdgM:IsA("ModuleScript") then require(bdgM) else nil
+local brMod = Config:FindFirstChild("BuilderRules")
+local BuilderRules = if brMod and brMod:IsA("ModuleScript") then require(brMod) else nil
 
 local Sync = {}
 
@@ -82,27 +87,45 @@ function Sync.ApplyClientPatch(profile, patch)
 
 	local b = patch.ActiveBuild
 	if type(b) == "table" then
-		local pos = tostring(b.Position or b.position or "")
-		local bld = tostring(b.Build or b.build or b.Archetype or b.archetype or "")
-		if Positions.IsValid(pos) and Positions.Definitions[pos].builds[bld] then
-			local phys = Positions.GetPhysical(pos)
-			profile.Position = pos; profile.Build = bld
-			if phys then
-				local hi = tonumber(b.HeightInches or b.heightInches) or phys.height[3]
-				local wl = tonumber(b.WeightLbs or b.weightLbs) or phys.weight[3]
-				profile.HeightInches = math.clamp(math.floor(hi + 0.5), phys.height[1], phys.height[2])
-				profile.WeightLbs = math.clamp(math.floor(wl + 0.5), phys.weight[1], phys.weight[2])
-				local ws = tonumber(b.WingspanInches or b.wingspanInches) or (profile.HeightInches + 2)
-				profile.WingspanInches = math.clamp(math.floor(ws + 0.5), phys.height[1] - 4, phys.height[2] + 8)
+		local br = BuilderRules
+		if not br then local m = Config:FindFirstChild("BuilderRules"); if m and m:IsA("ModuleScript") then br = require(m); BuilderRules = br end end
+		if br then
+			local okB, errB, norm = br.ValidateBuild(b)
+			if not okB then return false, false, errB end
+			profile.Position, profile.Build = norm.Position, norm.Build
+			profile.HeightInches, profile.WeightLbs = norm.HeightInches, norm.WeightLbs
+			profile.WingspanInches, profile.BodyType = norm.WingspanInches, norm.BodyType
+			profile.PotentialAttributes, profile.BuildPotential = norm.PotentialAttributes, norm.PotentialAttributes
+			profile.PotentialOVR = norm.PotentialOVR
+			profile.BadgeCounts = norm.Badges and norm.Badges.counts or nil
+			if profile.IsNew then
+				profile.Attributes = br.MakeStartingAttributes(norm.Position, norm.Build, norm.PotentialAttributes)
+				profile.OverallRating = Positions.CalculateOVR(norm.Position, profile.Attributes)
+				unlockedBuild = true
 			end
-			local bt = tostring(b.BodyType or b.bodyType or profile.BodyType or "Athletic")
-			if ({ Slim = true, Athletic = true, Muscular = true, Heavy = true })[bt] then profile.BodyType = bt end
-			if profile.IsNew then unlockedBuild = true end
+			if BadgeConfig then profile.Badges = BadgeConfig.Evaluate(profile) end
 			profile.IsNew = false; changed = true
+		else
+			local pos = tostring(b.Position or b.position or "")
+			local bld = tostring(b.Build or b.build or b.Archetype or b.archetype or "")
+			if Positions.IsValid(pos) and Positions.Definitions[pos].builds[bld] then
+				local phys = Positions.GetPhysical(pos)
+				profile.Position = pos; profile.Build = bld
+				if phys then
+					local hi = tonumber(b.HeightInches or b.heightInches) or phys.height[3]
+					local wl = tonumber(b.WeightLbs or b.weightLbs) or phys.weight[3]
+					profile.HeightInches = math.clamp(math.floor(hi + 0.5), phys.height[1], phys.height[2])
+					profile.WeightLbs = math.clamp(math.floor(wl + 0.5), phys.weight[1], phys.weight[2])
+				end
+				if profile.IsNew then unlockedBuild = true end
+				profile.IsNew = false; changed = true
+			else
+				return false, false, "InvalidBuild"
+			end
 		end
 	end
 
-	return changed, unlockedBuild
+	return changed, unlockedBuild, nil
 end
 
 return Sync
