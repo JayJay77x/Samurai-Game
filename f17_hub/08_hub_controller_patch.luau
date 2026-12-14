@@ -1,7 +1,7 @@
 -- f17_hub/08_hub_controller_patch.luau
 -- Idempotent patch on top of f16: wires full-screen inverse scaling + CoreGui safe inset,
--- centered 3D Hub card poses, server-authoritative build gate (ProfileLoaded + HasGridironBuild),
--- and honest empty-build ActiveBuildCard sync via BuildCardSync.
+-- centered 3D previews, server-authoritative build gate (ProfileLoaded + HasGridironBuild),
+-- border-only toast strokes (no text outline), and clean ToastHost / NavBar separation.
 
 local StarterGui = game:GetService("StarterGui")
 local gui = StarterGui:WaitForChild("GridironUI")
@@ -23,38 +23,40 @@ local root = w(gui, "Root") :: Frame
 local sc = w(root, "ResponsiveScale") :: UIScale
 local hdr, nav, views = w(root, "Header") :: Frame, w(root, "NavBar") :: Frame, w(root, "Views") :: Frame
 local bot, qBan = w(root, "BottomBar") :: Frame, w(root, "QueueBanner") :: Frame
-local tHost, pHud = w(gui, "ToastHost"), w(gui, "ParkHUD")
+local tHost, pHud = w(gui, "ToastHost") :: Frame, w(gui, "ParkHUD")
 local hDiv = root:FindFirstChild("HeaderDivider") :: Frame?
+
+tHost.AnchorPoint = Vector2.new(0.5, 1)
+tHost.Position = UDim2.new(0.5, 0, 1, -68)
+tHost.ZIndex = 40
 
 local hubV, creV, playV = w(views, "HubView"), w(views, "CreatorView"), w(views, "PlayView")
 local stoV, seaV, setV = w(views, "StoreView"), w(views, "SeasonView"), w(views, "SettingsView")
 local pTitle, pSub = w(hdr, "PageTitle") :: TextLabel, w(hdr, "PageSubtitle") :: TextLabel
-local pChip, backB = w(w(hdr, "RightCluster"), "ProfileChip"), w(bot, "BackBtn") :: TextButton
+local pChip, backB = w(w(hdr, "RightCluster"), "ProfileChip") :: TextButton, w(bot, "BackBtn") :: TextButton
 local grid, ac = w(hubV, "CardGrid") :: Frame, w(hubV, "ActiveBuildCard") :: Frame
 
 local open, pYaw, sYaw, lastBuild = true, 0, 0, nil
 local function hasBuild(): boolean return plr:GetAttribute("HasGridironBuild") == true end
 local function syncCard(b: any?) if b then lastBuild = b end; BuildSync.apply(ac, plr, lastBuild) end
 
-local function toast(msg: string, hex: string?)
-	local t = Instance.new("TextLabel")
-	t.Size = UDim2.fromOffset(420, 34); t.BackgroundColor3 = Color3.fromHex("#0B101B"); t.BackgroundTransparency = 0.08
-	t.Font = Enum.Font.GothamBold; t.TextSize = 12; t.TextColor3 = Color3.fromHex("#F8FAFC"); t.Text = msg; t.Parent = tHost
-	Instance.new("UICorner", t).CornerRadius = UDim.new(0, 17)
-	local st = Instance.new("UIStroke", t); st.Color = Color3.fromHex(hex or "#FACC15"); st.Thickness = 1.3
-	task.delay(2.8, function() if t.Parent then t:Destroy() end end)
-end
+local function toast(msg: string, hex: string?) BuildSync.toast(tHost, msg, hex) end
 local function gateMsg() toast("Create a build in MYPLAYER first to play!", "#FACC15") end
 
 local function fit() Stage.fitViewport(root, sc, hdr, hDiv, nav, views, grid, ac) end
 fit()
 if workspace.CurrentCamera then workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit) end
 
-;(w(pChip, "PlayerName") :: TextLabel).Text = string.upper(plr.DisplayName)
-;(w(w(pHud, "MyProfileCard"), "NameLabel") :: TextLabel).Text = "<i>" .. string.upper(plr.DisplayName) .. "</i>"
+local pNameLbl = w(pChip, "PlayerName") :: TextLabel
+pNameLbl.Text = string.upper(plr.DisplayName)
+local hudNameLbl = w(w(pHud, "MyProfileCard"), "NameLabel") :: TextLabel
+hudNameLbl.Text = "<i>" .. string.upper(plr.DisplayName) .. "</i>"
 task.spawn(function()
 	local ok, img = pcall(P.GetUserThumbnailAsync, P, plr.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size100x100)
-	if ok and img then (w(pChip, "Avatar") :: ImageLabel).Image = img end
+	if ok and img then
+		local av = w(pChip, "Avatar") :: ImageLabel
+		av.Image = img
+	end
 end)
 
 local TABS = {
@@ -68,7 +70,7 @@ local TABS = {
 
 local pVp = w(w(w(creV, "Body"), "CenterStage"), "ProfileViewport") :: ViewportFrame
 local sVp = w(w(stoV, "PreviewCard"), "StoreViewport") :: ViewportFrame
-local function refVps() Stage.refreshAll(pVp, sVp, pYaw, sYaw, grid) end
+local function refVps() Stage.refreshAll(pVp, sVp, pYaw, sYaw) end
 
 local function tab(id: string)
 	if id == "PLAY" and not hasBuild() then gateMsg(); id = "MYPLAYER" end
@@ -109,25 +111,27 @@ for k in pairs(TABS) do
 	local b = nav:FindFirstChild("Tab_" .. k)
 	if b and b:IsA("TextButton") then b.MouseButton1Click:Connect(function() tab(k) end) end
 end
-;(pChip :: TextButton).MouseButton1Click:Connect(function() tab("MYPLAYER") end)
+pChip.MouseButton1Click:Connect(function() tab("MYPLAYER") end)
 backB.MouseButton1Click:Connect(function() tab("HOME") end)
 
 Stage.bindCardHovers(grid)
 
 for n, t in pairs({ PlayNowCard = "PLAY", MyPlayerCard = "MYPLAYER", StoreCard = "STORE", SeasonPassCard = "SEASON" }) do
-	;(w(grid, n) :: TextButton).MouseButton1Click:Connect(function() tab(t) end)
+	local btn = w(grid, n) :: TextButton
+	btn.MouseButton1Click:Connect(function() tab(t) end)
 end
-;(w(w(grid, "PlayNowCard"), "ActionBtn") :: TextButton).MouseButton1Click:Connect(function()
+local playCta = w(w(grid, "PlayNowCard"), "ActionBtn") :: TextButton
+playCta.MouseButton1Click:Connect(function()
 	if not hasBuild() then tab("PLAY"); return end
 	Remotes.playNow("Park"); setOpen(false); toast("Entering Gridiron Park — press M for Hub.", "#22C55E")
 end)
-;(w(ac, "SwitchBtn") :: TextButton).MouseButton1Click:Connect(function() tab("MYPLAYER") end)
+local swBtn = w(ac, "SwitchBtn") :: TextButton
+swBtn.MouseButton1Click:Connect(function() tab("MYPLAYER") end)
 
 Stage.bindDragOrbit(pVp, function(d) pYaw += d; Stage.refreshViewport(pVp, pYaw) end)
 Stage.bindDragOrbit(sVp, function(d) sYaw += d; Stage.refreshViewport(sVp, sYaw) end)
-;(w(w(stoV, "PreviewCard"), "RefreshRigBtn") :: TextButton).MouseButton1Click:Connect(function()
-	refVps(); toast("Refreshed previews from StarterCharacter.", "#3B82F6")
-end)
+local refRigBtn = w(w(stoV, "PreviewCard"), "RefreshRigBtn") :: TextButton
+refRigBtn.MouseButton1Click:Connect(function() refVps(); toast("Refreshed previews from StarterCharacter.", "#3B82F6") end)
 
 Creator.mount(creV, function(b) syncCard(b) end, function(sv)
 	if sv then
@@ -137,8 +141,10 @@ Creator.mount(creV, function(b) syncCard(b) end, function(sv)
 	tab("HOME")
 end)
 
-;(w(pHud, "HubToggleBtn") :: TextButton).MouseButton1Click:Connect(function() setOpen(true); tab("HOME") end)
-;(w(pHud, "MyProfileCard") :: TextButton).MouseButton1Click:Connect(function() setOpen(true); tab("MYPLAYER") end)
+local hudToggle = w(pHud, "HubToggleBtn") :: TextButton
+hudToggle.MouseButton1Click:Connect(function() setOpen(true); tab("HOME") end)
+local hudProf = w(pHud, "MyProfileCard") :: TextButton
+hudProf.MouseButton1Click:Connect(function() setOpen(true); tab("MYPLAYER") end)
 UIS.InputBegan:Connect(function(i, g) if not g and i.KeyCode == Enum.KeyCode.M then setOpen(not open) end end)
 
 StoreL.mount({ storeView = stoV, Remotes = Remotes, toast = toast, refreshViewports = refVps })
@@ -149,4 +155,4 @@ syncCard(); setOpen(true); tab("HOME")
 ]=]
 
 local ctrl = Instance.new("LocalScript"); ctrl.Name = "GridironUIController"; ctrl.Source = src; ctrl.Parent = gui
-print("[f17_hub 08] Patched GridironUIController (empty-build sync + server gate).")
+print("[f17_hub 08] Patched GridironUIController (clean Luau syntax, Border toast stroke, ToastHost below views).")

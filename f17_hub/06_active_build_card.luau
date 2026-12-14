@@ -76,6 +76,17 @@ function M.apply(ac: Frame, plr: Player, cur: any?)
 	sw.Text = "Switch"; sw.BackgroundColor3 = Color3.fromHex("#1E293B"); sw.TextColor3 = Color3.fromHex("#F8FAFC")
 end
 
+function M.toast(host: Frame, msg: string, hex: string?)
+	local t = Instance.new("TextLabel")
+	t.Size = UDim2.fromOffset(420, 34); t.BackgroundColor3 = Color3.fromHex("#0B101B"); t.BackgroundTransparency = 0.06
+	t.Font = Enum.Font.GothamBold; t.TextSize = 12; t.TextColor3 = Color3.fromHex("#F8FAFC")
+	t.TextStrokeTransparency = 1; t.Text = msg; t.ZIndex = 41; t.Parent = host
+	Instance.new("UICorner", t).CornerRadius = UDim.new(0, 17)
+	local st = Instance.new("UIStroke", t)
+	st.Color = Color3.fromHex(hex or "#FACC15"); st.Thickness = 1.3; st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	task.delay(2.8, function() if t.Parent then t:Destroy() end end)
+end
+
 return M
 ]=]
 

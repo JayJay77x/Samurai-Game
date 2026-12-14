@@ -1,7 +1,5 @@
 -- f17_hub/07_stage_and_viewport.luau
--- Idempotent patch on top of f16: replaces StageAndViewport with exact bounding-box trigonometric
--- framing for the 11.27x15.17x14.66 StarterCharacter rig, Cam_Home/CameraPart stage lock on
--- RenderStepped, full-screen inverse UIScale layout, and Hub card hover highlights.
+-- Replaces StageAndViewport (HRP+Head framing, CameraMarkers + streaming, full-screen fit).
 
 local StarterGui = game:GetService("StarterGui")
 local mods = StarterGui:WaitForChild("GridironUI"):WaitForChild("GridironUIModules")
@@ -151,9 +149,10 @@ function M.fitViewport(root: Frame, sc: UIScale, hdr: Frame, hDiv: Frame?, nav: 
 	local sy = math.max(64, math.ceil((GuiService:GetGuiInset().Y + 12) / s))
 	hdr.Position = UDim2.fromOffset(32, sy)
 	if hDiv then hDiv.Position = UDim2.fromOffset(32, sy + 60) end
-	nav.Position = UDim2.fromOffset(32, sy + 70)
-	views.Position = UDim2.fromOffset(32, sy + 118)
-	views.Size = UDim2.new(1, -64, 1, -(sy + 182))
+	nav.Position = UDim2.fromOffset(32, sy + 66)
+	views.Position = UDim2.fromOffset(32, sy + 122)
+	views.Size = UDim2.new(1, -64, 1, -(sy + 186))
+	views.ClipsDescendants = true
 	local mob = vp.X < vp.Y
 	grid.Size = mob and UDim2.new(1, 0, 0.78, 0) or UDim2.new(0.54, 0, 1, 0)
 	acCard.Size = mob and UDim2.new(1, 0, 0, 86) or UDim2.new(0.41, 0, 0, 90)
