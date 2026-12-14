@@ -329,6 +329,59 @@ assert(worldModel:FindFirstChild("PreviewRig") == nil and worldModel:FindFirstCh
 view.Reset(vp)
 assert(worldModel:FindFirstChild("PreviewRig") == original and original:FindFirstChildWhichIsA("Shirt").ShirtTemplate == "rbxassetid://103")
 print("Store/Locker and Look shared preview swaps isolated outfit and ball models, and restores the base rig")
+
+local hairFolder = root:FindFirstChild("Hairs")
+for _, name in { "DreadsFreeformLocs", "LongDreads", "AthleticTwists", "BoxBraids", "Cornrows",
+	"HighTopFade", "CurlyFro", "SlickBack", "BuzzCut" } do
+	make("Accessory", name, hairFolder)
+end
+local lookObjects = {}
+local lookEnv = table.clone(env)
+local lookData = {
+	mk = function(class, parent, props)
+		local node = table.clone(props)
+		node.ClassName, node.Parent = class, parent
+		node.MouseButton1Click = { Connect = function(_, fn) node.Click = fn end }
+		table.insert(lookObjects, node)
+		return node
+	end,
+	clear = function() end, corner = function() end, stroke = function() end,
+	HAIR_COLORS = { rbx.Color3.new() },
+}
+make("ModuleScript", "CreatorData", mods)
+lookEnv.require = function(module)
+	if module.Name == "CreatorData" then return lookData end
+	return env.require(module)
+end
+lookEnv.script = mods:FindFirstChild("CreatorStep4")
+local stepSource = lookEnv.script.Source
+local oldStep, restored = stepSource:gsub('%-%- f17 full hair grid\n[^\n]+\n\t\tfor i = 1, #hairList do', "for i = 1, math.min(8, #hairList) do")
+assert(restored == 1)
+lookEnv.script.Source = oldStep
+run(folder .. "08_myplayer_look.luau")
+assert(lookEnv.script.Source == stepSource)
+local creator = compile(stepSource, "CreatorStep4 full hair grid fixture", lookEnv)()
+local hairNames = creator.getHairNames()
+assert(#hairNames == 16 and hairNames[1] == "NONE" and hairNames[2] == "Low Taper Fade")
+local host, look, syncCount = {}, { lookTab = "HAIR", hairIdx = 1 }, 0
+creator.renderStep4(host, look, { cat = {}, tit = {}, desc = {}, body = {} }, hairNames,
+	function() syncCount += 1 end, function() end, function() end)
+local grid, tiles = nil, {}
+for _, obj in lookObjects do
+	if obj.Parent == host and obj.LayoutOrder == 2 then grid = obj end
+end
+assert(grid and grid.Size.Y.Offset >= 296, "Expanded hair grid would overlap the color row")
+for _, obj in lookObjects do
+	if obj.ClassName == "TextLabel" and obj.Parent.Parent == grid then tiles[obj.Text] = obj.Parent end
+end
+for i, name in hairNames do
+	assert(tiles[name], "Missing selectable hair tile: " .. name)
+	tiles[name].Click()
+	assert(look.hairIdx == i)
+end
+assert(syncCount == #hairNames)
+print("MyPlayer Look renders and selects every featured and legacy hair tile")
+
 assert(not preview.Apply(rig, "Face", "unknown"))
 assert(type(closing) == "function")
 print("Catalog availability, existing hair, outfit/face equip, face DataStore and all gear bounds verified")

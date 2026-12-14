@@ -59,5 +59,12 @@ if not stepSource:find("-- f17 catalog hair order", 1, true) then
 ]=])
 end
 
+if not stepSource:find("-- f17 full hair grid", 1, true) then
+	stepSource = replace(stepSource, "for i = 1, math.min(8, #hairList) do", [=[
+-- f17 full hair grid
+		grid.Size = U(1, -4, 0, math.max(224, math.ceil(#hairList / 4) * 76 - 8))
+		for i = 1, #hairList do]=])
+end
+
 logic.Source, step.Source = source, stepSource
 print("[f17 gear] Patched PR #4 MyPlayer Look")
