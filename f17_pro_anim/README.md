@@ -1,18 +1,20 @@
 # Gridiron pro R15 animations
 
-In Roblox Studio **Edit mode**, install the existing animation builder and match animator from either `f2/rig/` (retargets to `StarterCharacter`) or `anim/`. If you also use `f17_park_anim/`, run its animation chunks first. Paste and run `01`–`07` from this directory in order in the Command Bar. The first five install pose libraries, `06` installs the Motor6D blender, and `07` builds or refreshes the 24 sequences in `ReplicatedStorage.GridironAnimations`. Rerunning preserves existing `AssetId` attributes and does not add duplicate definitions or preview entries.
+In Roblox Studio **Edit mode**, install the existing animation builder and match animator from either `f2/rig/` (retargets to `StarterCharacter`) or `anim/`. If you also use `f17_park_anim/`, run its animation chunks first. Paste and run `01`–`07` from this directory in order in the Command Bar. The first five install pose libraries, `06` installs the Motor6D blender, and `07` builds or refreshes the 26 sequences in `ReplicatedStorage.GridironAnimations`. Rerunning preserves existing `AssetId` attributes and does not add duplicate definitions or preview entries.
 
 | Set | Sequences |
 | --- | --- |
 | Catching | `StrideCatch`, `HighPointSnag`, `OneHandCatch`, `DivingCatch` |
 | QB | `QBPocketIdle` ↻, `QBQuickSlant`, `QBDeepBomb`, `QBThrowOnRun` |
-| Routes / carrier | `WRStance` ↻, `JukeLeft`, `JukeRight`, `SpinMove`, `StiffArm`, `ReverseHurdle`, `SprintLean` ↻ |
+| Routes / carrier | `WRStance` ↻, `JukeLeft`, `JukeRight`, `SpinMove`, `StiffArm`, `Truck`, `BallSecurityTuck`, `ReverseHurdle`, `SprintLean` ↻ |
 | Defense | `Backpedal` ↻, `PressJam`, `DiveTackle`, `HitStick`, `PassSwat` |
 | Showcase | `ShowcaseIdle` ↻, `TDFistPump`, `TDGriddy`, `TDBackflip` |
 
 ↻ = seamless loop. In a local Studio Play test, call `require(game.ReplicatedStorage.MatchActionAnimator).Play(rig, "DivingCatch", {force = true})` with an R15 character or dummy. Each named sequence is selectable. `QBThrow` selects `QBQuickSlant` in Studio or when a published asset is configured for the slant; otherwise live games keep the existing `QBThrow` fallback. `Catch`, `Defense`, and `TDCelebration` pick a variant from their groups, preferring published assets in live games. Studio playtests use the authored pro sequences even if an older published asset ID is set. Markers are available on the AnimationTrack, and root movement is a pose offset, not gameplay displacement or hit detection. The existing action player previews a finite number of cycles; use the blender for continuous local playback.
 
 ### Motor6D preview and blending
+
+`Truck` marks the shoulder-drive window with `TruckHitStart` and `TruckHitEnd`; `BallSecurityTuck` marks the two-hand clamp with `BallTuckStart` and `BallTuckEnd`. The generic `truck` alias keeps its previous `StiffArm` behavior in live games until `Truck` has a published asset configured. In Studio it plays the authored `Truck`.
 
 For an R15 dummy that has no competing animation controller, use the installed module directly or through `MatchActionAnimator.Blender`:
 

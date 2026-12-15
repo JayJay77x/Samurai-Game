@@ -50,6 +50,8 @@ proGroup("Routes", {
 	{"JukeRight", "Juke", "Action3", .07, .14, .70, .68},
 	{"SpinMove", "Spin", "Action3", .08, .15, .85, .73},
 	{"StiffArm", "StiffArm", "Action3", .07, .15, .70, .66},
+	{"Truck", "Truck", "Action4", .09, .17, .95, .72},
+	{"BallSecurityTuck", "BallSecurity", "Action3", .10, .16, .55, .60},
 	{"ReverseHurdle", "Hurdle", "Action4", .09, .17, 1.0, .77},
 	{"SprintLean", "Sprint", "Action", .13, .13, .20, 0, true},
 })
@@ -84,6 +86,8 @@ table.sort(additions)
 for _, name in additions do table.insert(A.Order, name) end
 A.Aliases.qbthrow, A.Aliases.qbpass, A.Aliases.passball = "QBThrow", "QBThrow", "QBThrow"
 A.Aliases.throwball, A.Aliases.pass, A.Aliases.throw = "QBThrow", "QBThrow", "QBThrow"
+for _, alias in {"truckstick", "lowershoulder", "powertruck"} do A.Aliases[alias] = "Truck" end
+for _, alias in {"balltuck", "ballsecurity", "protectball", "coverball"} do A.Aliases[alias] = "BallSecurityTuck" end
 A.Aliases.tdcelebration, A.Aliases.touchdown, A.Aliases.td = "Celebration", "Celebration", "Celebration"
 A.Aliases.catch, A.Aliases.defense = "Catch", "Defense"
 -- END f17_pro animator config
@@ -104,6 +108,8 @@ local aliasesBeforeLegacyNames = [==[
 -- BEGIN f17_pro legacy alias precedence
 if A.Aliases[n] == "QBThrow" then
 	n = if IS_STUDIO or proHasAsset("QBQuickSlant") then "qbquickslant" else "qbthrow"
+elseif n == "truck" and not IS_STUDIO and not proHasAsset("Truck") then
+	n = "stiffarm"
 elseif n == "tdcelebration" then
 	n = norm(A.Aliases[n])
 end

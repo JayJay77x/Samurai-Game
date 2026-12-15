@@ -96,6 +96,7 @@ local expected = {
 	WRStance = {}, JukeLeft = {"AnkleBreakerCheck", "EvasionStart", "SpeedBurst", "EvasionEnd"},
 	JukeRight = {"AnkleBreakerCheck", "EvasionStart", "SpeedBurst", "EvasionEnd"},
 	SpinMove = {"EvasionStart", "EvasionEnd", "SpeedBurst"}, StiffArm = {"StiffArmHitStart", "StiffArmHitEnd", "SpeedBurst"},
+	Truck = {"TruckHitStart", "TruckHitEnd"}, BallSecurityTuck = {"BallTuckStart", "BallTuckEnd"},
 	ReverseHurdle = {"EvasionStart", "EvasionEnd", "LandImpact"}, SprintLean = {},
 	Backpedal = {}, PressJam = {"TackleHit"}, DiveTackle = {"TackleHit", "LandImpact"}, HitStick = {"TackleHit"}, PassSwat = {"SwatPeak", "LandImpact"},
 	ShowcaseIdle = {}, TDFistPump = {"LandImpact"}, TDGriddy = {}, TDBackflip = {"LandImpact"},
@@ -144,6 +145,9 @@ local function checkSequence(sequence, markers, blender)
 		end
 	end
 	for _, marker in markers do assert(found[marker], name .. ": missing " .. marker) end
+	if name == "Truck" or name == "BallSecurityTuck" then
+		assert(found[markers[1]] < found[markers[2]] and found[markers[2]] < found.CancelWindow, name)
+	end
 	if not sequence.Loop then
 		assert(found.CancelWindow == #frames, name .. ": missing final cancel window")
 	else
@@ -335,9 +339,11 @@ local function verify(builderDir, parkInstalled)
 			builderSource, animatorSource = builder.Source, animator.Source
 			untouched = untouched or folder.PowerHurdle
 			folder.QBQuickSlant:SetAttribute("AssetId", 456)
+			folder.Truck:SetAttribute("AssetId", 852)
 		else
 			assert(builderSource == builder.Source and animatorSource == animator.Source, "non-idempotent source")
 			assert(folder.QBQuickSlant:GetAttribute("AssetId") == 456)
+			assert(folder.Truck:GetAttribute("AssetId") == 852)
 		end
 		assert(folder.PowerHurdle == untouched and B.Ensure() == folder)
 		local opening = A.Blender.SampleSequence(folder.StrideCatch, 0).LowerTorso
@@ -345,6 +351,12 @@ local function verify(builderDir, parkInstalled)
 		nearFrame(opening, CFrame.new(0, -.1, 0) * CFrame.Angles(pitch, 0, 0))
 		if parkInstalled then assert(folder.JukeLeft:GetAttribute("AssetId") == "rbxassetid://123") end
 		assert(A.Resolve("QBThrow") == "QBQuickSlant" and A.Resolve("Pass Ball") == "QBQuickSlant")
+		for _, alias in {"Truck", "Truck Stick", "Lower Shoulder", "Power Truck"} do
+			assert(A.Resolve(alias) == "Truck", alias)
+		end
+		for _, alias in {"Ball Tuck", "Ball Security", "Ball Security Tuck", "Protect Ball", "Cover Ball"} do
+			assert(A.Resolve(alias) == "BallSecurityTuck", alias)
+		end
 		assert(folder[A.Resolve("TDCelebration")]:GetAttribute("Group") == "Celebration")
 		assert(A.Resolve("TDCelebration") ~= "TDCelebration")
 		assert(folder[A.Resolve("Catch")]:GetAttribute("Group") == "Catch")
@@ -363,11 +375,39 @@ local function verify(builderDir, parkInstalled)
 		end
 		local installed = 0
 		for _ in B.ProNames do installed += 1 end
-		assert(installed == count and count == 24)
+		assert(installed == count and count == 26)
 		if pass == 2 then
 			local rig, motors = makeRig(workspace)
 			checkBlender(A.Blender, rig, motors)
-			for _, name in {"QBQuickSlant", "QBPocketIdle"} do
+			local blender = A.Blender
+			local controller = blender.New(rig, {autoStep = false})
+			local from, start = folder.StiffArm, .18
+			local stride = blender.SampleSequence(from, 0)
+			controller:BlendTo(from, 0, {startTime = start})
+			for _, name in {"Truck", "BallSecurityTuck", "SprintLean"} do
+				local target = folder[name]
+				if name ~= "SprintLean" then
+					local opening = blender.SampleSequence(target, 0)
+					local closing = blender.SampleSequence(target, target:GetAttribute("Length"))
+					for part, cf in stride do
+						nearFrame(opening[part], cf)
+						nearFrame(closing[part], cf)
+					end
+				end
+				local before = blender.SampleSequence(from, start)
+				controller:CrossFade(from, target, .2)
+				for part, motor in motors do nearFrame(motor.Transform, before[part]) end
+				controller:Step(.1)
+				local sourceMid = blender.SampleSequence(from, start + .1)
+				local targetMid = blender.SampleSequence(target, .1)
+				for part, motor in motors do nearFrame(motor.Transform, sourceMid[part]:Lerp(targetMid[part], .5)) end
+				controller:Step(.1)
+				local finish = blender.SampleSequence(target, .2)
+				for part, motor in motors do nearFrame(motor.Transform, finish[part]) end
+				from, start = target, .2
+			end
+			controller:Destroy()
+			for _, name in {"QBQuickSlant", "QBPocketIdle", "Truck", "BallSecurityTuck"} do
 				assert(A.Play(rig, name, {force = true}))
 				local track = tracks[#tracks]
 				assert(track.id == "mock://" .. name and track.fadeIn > 0 and track.Looped == (loops[name] == true))
@@ -379,6 +419,18 @@ local function verify(builderDir, parkInstalled)
 	studio = false
 	local live = env.require(animator)
 	local folder = rs.GridironAnimations
+	folder.StiffArm:SetAttribute("AssetId", 951)
+	folder.Truck:SetAttribute("AssetId", "")
+	assert(live.Resolve("truck") == "StiffArm")
+	local rig = makeRig(workspace)
+	local played, selected = live.Play(rig, "Truck", {force = true})
+	assert(played and selected == "StiffArm" and tracks[#tracks].id == "rbxassetid://951")
+	assert(live.Resolve("truckstick") == "Truck")
+	folder.Truck:SetAttribute("AssetId", 852)
+	assert(live.Resolve("truck") == "Truck")
+	folder.Truck:SetAttribute("AssetId", "")
+	live.Config.Overrides.Truck = "rbxassetid://753"
+	assert(live.Resolve("truck") == "Truck")
 	folder.QBQuickSlant:SetAttribute("AssetId", "")
 	local throws = {"QBThrow", "QBPass", "PassBall", "ThrowBall", "Pass", "Throw"}
 	if parkInstalled then
@@ -403,10 +455,11 @@ local function verify(builderDir, parkInstalled)
 		assert(live.Resolve("Juke", "Right") == "JukeRight")
 	end
 	assert(folder[live.Resolve("Defense")]:GetAttribute("Group") == "Defense")
-	print(("%s: 24 moves, R15 hierarchy, markers, rotation/loop continuity, aliases, assets and double install OK"):format(builderDir))
+	print(("%s: 26 moves, R15 hierarchy, markers, rotation/loop continuity, aliases, assets and double install OK"):format(builderDir))
 end
 
 verify("f2/rig/", true)
 verify("anim/", false)
 print("Motor6D: cubic/linear/bounce/elastic samples, legacy direction, masked dual playback, interrupted fades, manual/auto steps and stop OK")
 print("MatchActionAnimator: mock R15 playback, Studio sequence priority and track fade-out OK")
+print("Carrier pack: matching stride endpoints, 200 ms cross-fades and live Truck fallback OK")
