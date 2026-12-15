@@ -19,7 +19,12 @@ end
 local oldNav = root:FindFirstChild("NavBar")
 if oldNav then oldNav:Destroy() end
 
-local nav = mk("Frame", root, { Name = "NavBar", Size = UDim2.new(1, -64, 0, 38), Position = UDim2.fromOffset(32, 134), BackgroundTransparency = 1 })
+local nav = mk("ScrollingFrame", root, {
+	Name = "NavBar", Size = UDim2.new(1, -64, 0, 38), Position = UDim2.fromOffset(32, 134),
+	BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 0,
+	ScrollingDirection = Enum.ScrollingDirection.X, CanvasSize = UDim2.fromOffset(0, 0),
+	AutomaticCanvasSize = Enum.AutomaticSize.X, ClipsDescendants = true,
+})
 mk("UIListLayout", nav, { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), VerticalAlignment = Enum.VerticalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder })
 
 local tabs = {
@@ -64,12 +69,12 @@ local function botPill(name: string, label: string, bgHex: string, fgHex: string
 	end
 end
 
-botPill("UpdateLogsBtn", "   Update Logs", "#0E1420", "#E2E8F0", "#2C3950", 126, 0, "#3B82F6")
-botPill("DailyRewardsBtn", "Daily Rewards", "#FACC15", "#090D16", "#FEF08A", 132, 136, nil)
-botPill("CodesBtn", "   Codes", "#0E1420", "#FACC15", "#FACC15", 98, 278, "#FACC15")
+botPill("UpdateLogsBtn", "   Update Logs", "#0E1420", "#E2E8F0", "#2C3950", 116, 0, "#3B82F6")
+botPill("DailyRewardsBtn", "Daily Rewards", "#FACC15", "#090D16", "#FEF08A", 118, 122, nil)
+botPill("CodesBtn", "   Codes", "#0E1420", "#FACC15", "#FACC15", 86, 246, "#FACC15")
 
 local backBtn = mk("TextButton", bot, {
-	Name = "BackBtn", Size = UDim2.fromOffset(118, 36), Position = UDim2.new(1, 0, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5),
+	Name = "BackBtn", Size = UDim2.fromOffset(100, 36), Position = UDim2.new(1, 0, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5),
 	BackgroundColor3 = Color3.fromHex("#E11D48"), Font = Enum.Font.GothamBlack, TextSize = 12, TextColor3 = Color3.fromHex("#FFFFFF"),
 	Text = "BACK", AutoButtonColor = false, Visible = false,
 })

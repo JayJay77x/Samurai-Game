@@ -94,14 +94,19 @@ if stage then
 				end
 			end
 			clone.Parent = stage
-			local rigPos = Vector3.new(standPos.X, origin.Y + 3.0, standPos.Z)
+			local turf = stage:FindFirstChild("TurfField", true) or stage:FindFirstChild("Turf", true)
+			local turfTopY = (turf and turf:IsA("BasePart")) and (turf.Position.Y + turf.Size.Y * 0.5)
+				or ((sp and sp:IsA("BasePart")) and (sp.Position.Y + sp.Size.Y * 0.5) or origin.Y)
+			local lf, rf = clone:FindFirstChild("LeftFoot", true), clone:FindFirstChild("RightFoot", true)
+			local footY = math.huge
+			if lf and lf:IsA("BasePart") then footY = math.min(footY, lf.Position.Y - lf.Size.Y * 0.5) end
+			if rf and rf:IsA("BasePart") then footY = math.min(footY, rf.Position.Y - rf.Size.Y * 0.5) end
+			if footY == math.huge then local bcf, bsz = clone:GetBoundingBox(); footY = bcf.Position.Y - bsz.Y * 0.5 end
+			local footDelta = clone:GetPivot().Position.Y - footY
+			local rigPos = Vector3.new(standPos.X, turfTopY + footDelta, standPos.Z)
 			local lookTarget = Vector3.new(camPos.X, rigPos.Y, camPos.Z)
 			clone:PivotTo(CFrame.lookAt(rigPos, lookTarget) * CFrame.Angles(0, math.rad(-10), 0))
-			local lf = clone:FindFirstChild("LeftFoot") :: BasePart?
-			local rf = clone:FindFirstChild("RightFoot") :: BasePart?
-			local footY = lf and (lf.Position.Y - lf.Size.Y * 0.5) or (rf and (rf.Position.Y - rf.Size.Y * 0.5) or origin.Y)
-			clone:PivotTo(clone:GetPivot() + Vector3.new(0, (origin.Y + 0.02) - footY, 0))
-			clone:SetAttribute("BasePivotY", clone:GetPivot().Position.Y)
+			clone:SetAttribute("BasePivotY", rigPos.Y)
 			local hrp = (clone:FindFirstChild("HumanoidRootPart") or clone:FindFirstChild("UpperTorso")) :: BasePart?
 			if hrp then targetCenter = hrp.Position end
 		end

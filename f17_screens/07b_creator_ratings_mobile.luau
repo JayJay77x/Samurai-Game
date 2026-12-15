@@ -20,13 +20,13 @@ function M.renderMobile(host: ScrollingFrame, st: any, caps: { [string]: number 
 	D.mk("UIListLayout", host, { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder })
 	local ovrVal, badgeTot = pts.potentialOVR, counts.Total or 0
 	local top = D.mk("Frame", host, { Size = U(1, -4, 0, 56), BackgroundColor3 = H("#0A101D"), LayoutOrder = 1 }); D.corner(top, 12); D.stroke(top, "#2A354D", 1.1)
-	lb(top, { Size = UO(116, 14), Position = UO(12, 6), Font = FB, TextSize = 9, TextColor3 = H("#94A3B8"), Text = "POINTS LEFT", TextXAlignment = XL })
-	lb(top, { Size = UO(116, 26), Position = UO(12, 20), Font = FBL, TextSize = 20, Text = commas(pts.remaining), TextXAlignment = XL })
+	lb(top, { Size = UO(104, 14), Position = UO(12, 6), Font = FB, TextSize = 9, TextColor3 = H("#94A3B8"), Text = "POINTS LEFT", TextXAlignment = XL })
+	lb(top, { Size = UO(104, 26), Position = UO(12, 20), Font = FBL, TextSize = 20, Text = commas(pts.remaining), TextXAlignment = XL })
 	local bt = D.mk("TextButton", top, { Size = UO(104, 32), Position = U(1, -10, 0.5, 0), AnchorPoint = V2(1, 0.5), BackgroundColor3 = H("#11192B"), Font = FBL, TextSize = 11, TextColor3 = H("#FACC15"), Text = "BADGES · " .. badgeTot, AutoButtonColor = false })
 	D.corner(bt, 16); D.stroke(bt, "#FACC15", 1, 0.4); bt.MouseButton1Click:Connect(function() st.showBadges = not st.showBadges; rerender() end)
-	local ot = D.mk("Frame", top, { Size = U(1, -248, 0, 8), Position = U(0, 122, 0.5, 6), BackgroundColor3 = H("#1E293B"), BorderSizePixel = 0 }); D.corner(ot, 4)
+	local ot = D.mk("Frame", top, { Size = U(1, -242, 0, 8), Position = U(0, 122, 0.5, 6), BackgroundColor3 = H("#1E293B"), BorderSizePixel = 0 }); D.corner(ot, 4)
 	D.corner(D.mk("Frame", ot, { Size = U(math.clamp((ovrVal - 25) / 74, 0.05, 1), 0, 1, 0), BackgroundColor3 = H(ovrVal >= 99 and "#22C55E" or "#FACC15"), BorderSizePixel = 0 }), 4)
-	lb(top, { Size = U(1, -248, 0, 16), Position = U(0, 122, 0, 8), Font = FBL, TextSize = 11, TextColor3 = H(ovrVal >= 99 and "#22C55E" or "#FACC15"), Text = ovrVal .. " / 99 POT OVR" })
+	lb(top, { Size = U(1, -242, 0, 16), Position = U(0, 122, 0, 8), Font = FBL, TextSize = 11, TextColor3 = H(ovrVal >= 99 and "#22C55E" or "#FACC15"), Text = ovrVal .. " / 99 POT OVR" })
 
 	if st.showBadges then
 		local bd = D.mk("Frame", host, { Size = U(1, -4, 0, 38), BackgroundColor3 = H("#11192B"), LayoutOrder = 2 }); D.corner(bd, 10); D.stroke(bd, "#2A354D", 1)
@@ -39,9 +39,9 @@ function M.renderMobile(host: ScrollingFrame, st: any, caps: { [string]: number 
 	local tabs = D.mk("Frame", host, { Size = U(1, -4, 0, 36), BackgroundTransparency = 1, LayoutOrder = 3 })
 	D.mk("UIGridLayout", tabs, { CellSize = U(0.192, 0, 1, 0), CellPadding = U(0.01, 0, 0, 0) })
 	st.mCat = st.mCat or "PASSING"
-	for _, c in ipairs({ { "PASSING", "#38BDF8" }, { "RECEIVING", "#22C55E" }, { "BALL CARRIER", "#F59E0B" }, { "DEFENSE", "#EF4444" }, { "PHYSICALS", "#A855F7" } }) do
+	for _, c in ipairs({ { "PASSING", "PASS", "#38BDF8" }, { "RECEIVING", "REC", "#22C55E" }, { "BALL CARRIER", "BALL", "#F59E0B" }, { "DEFENSE", "DEF", "#EF4444" }, { "PHYSICALS", "PHYS", "#A855F7" } }) do
 		local on = (st.mCat == c[1])
-		local b = D.mk("TextButton", tabs, { BackgroundColor3 = on and H(c[2]) or H("#111722"), Font = FBL, TextSize = 9, TextColor3 = on and H("#090D16") or H("#CBD5E1"), Text = string.sub(c[1], 1, 6), AutoButtonColor = false })
+		local b = D.mk("TextButton", tabs, { BackgroundColor3 = on and H(c[3]) or H("#111722"), Font = FBL, TextSize = 10, TextColor3 = on and H("#090D16") or H("#CBD5E1"), Text = c[2], AutoButtonColor = false })
 		D.corner(b, 10); b.MouseButton1Click:Connect(function() st.mCat = c[1]; rerender() end)
 	end
 

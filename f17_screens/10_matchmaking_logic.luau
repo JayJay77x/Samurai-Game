@@ -58,6 +58,15 @@ function M.mount(ctx: { playView: Frame, queueBanner: Frame, Remotes: any, toast
 				if v:IsA("Frame") then v.Visible = (v.Name == "CreatorView") end
 			end
 		end
+		local hdr = root and root:FindFirstChild("Header")
+		if hdr then
+			local pt, ps = hdr:FindFirstChild("PageTitle"), hdr:FindFirstChild("PageSubtitle")
+			if pt and pt:IsA("TextLabel") then pt.Text = "<i>MYPLAYER BUILDER</i>" end
+			if ps and ps:IsA("TextLabel") then ps.Text = "6 quick steps. Build your 99-potential athlete before hitting the turf." end
+		end
+		local bot = root and root:FindFirstChild("BottomBar")
+		local bb = bot and bot:FindFirstChild("BackBtn")
+		if bb and bb:IsA("GuiObject") then bb.Visible = true end
 	end
 
 	local function checkBuildGate(): boolean
@@ -73,7 +82,8 @@ function M.mount(ctx: { playView: Frame, queueBanner: Frame, Remotes: any, toast
 		gateEv.OnClientEvent:Connect(function(msg)
 			setQueueUI(false)
 			ctx.setMenuOpen(true)
-			routeToCreator(type(msg) == "string" and msg or "Create your MyPlayer build first!")
+			local txt = (type(msg) == "table" and type(msg.message) == "string" and msg.message) or (type(msg) == "string" and msg) or "Create your MyPlayer build first!"
+			routeToCreator(txt)
 		end)
 	end
 

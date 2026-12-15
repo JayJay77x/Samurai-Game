@@ -15,7 +15,7 @@ local RepM, Match = require(w(mods, "RepAndModals")), require(w(mods, "Matchmaki
 
 local root = w(gui, "Root") :: Frame
 local sc = w(root, "ResponsiveScale") :: UIScale
-local hdr, nav, views = w(root, "Header") :: Frame, w(root, "NavBar") :: Frame, w(root, "Views") :: Frame
+local hdr, nav, views = w(root, "Header") :: Frame, w(root, "NavBar") :: GuiObject, w(root, "Views") :: Frame
 local bot, qBan = w(root, "BottomBar") :: Frame, w(root, "QueueBanner") :: Frame
 local tHost, pHud = w(gui, "ToastHost") :: Frame, w(gui, "ParkHUD")
 local hDiv = root:FindFirstChild("HeaderDivider") :: Frame?

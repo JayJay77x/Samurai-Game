@@ -43,7 +43,7 @@ for i, rw in ipairs({
 	corner(tc, 14); stroke(tc, rw[4], 1.3, 0.2)
 	mk("TextLabel", tc, { Size = UDim2.new(1, -20, 0, 16), Position = UDim2.fromOffset(12, 12), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 11, TextColor3 = Color3.fromHex(rw[4]), Text = rw[2], TextXAlignment = Enum.TextXAlignment.Left })
 	mk("TextLabel", tc, { Size = UDim2.new(1, -20, 0, 48), Position = UDim2.fromOffset(12, 36), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 13, TextWrapped = true, TextColor3 = Color3.fromHex("#F8FAFC"), Text = rw[3], TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top })
-	local stp = mk("TextLabel", tc, { Name = "UnlockPill", Size = UDim2.new(1, -20, 0, 22), Position = UDim2.new(0, 10, 1, -10), AnchorPoint = Vector2.new(0, 1), BackgroundColor3 = Color3.fromHex(rw[5] and "#0F2D1E" or "#151D2E"), Font = Enum.Font.GothamBlack, TextSize = 9, TextColor3 = Color3.fromHex(rw[5] and "#22C55E" or "#94A3B8"), Text = rw[5] and "UNLOCKED" or "LOCKED" })
+	local stp = mk("TextButton", tc, { Name = "UnlockPill", Size = UDim2.new(1, -20, 0, 22), Position = UDim2.new(0, 10, 1, -10), AnchorPoint = Vector2.new(0, 1), BackgroundColor3 = Color3.fromHex(rw[5] and "#22C55E" or "#151D2E"), Font = Enum.Font.GothamBlack, TextSize = 9, TextColor3 = Color3.fromHex(rw[5] and "#052E16" or "#94A3B8"), Text = rw[5] and "CLAIM" or "LOCKED", AutoButtonColor = false })
 	corner(stp, 11)
 end
 

@@ -114,18 +114,20 @@ local function findStageRig(stage: Instance): Model?
 	return nil
 end
 
+local function rh() return require(script.Parent:WaitForChild("ResponsiveAndHover")) end
+
 local function computeStageCFrame(): CFrame?
 	local stage = workspace:FindFirstChild("GridironShowcaseStage")
 	if not stage then return nil end
 	local cam = workspace.CurrentCamera
 	local mob = cam ~= nil and cam.ViewportSize.X < cam.ViewportSize.Y
+	local rig = findStageRig(stage); if rig then rh().groundRig(stage, rig) end
 	if not mob then
 		local mk = stage:FindFirstChild("CameraMarkers")
-		local cp: Instance? = mk and (mk:FindFirstChild("Cam_Home") or mk:FindFirstChild("CameraPart") or mk:FindFirstChildOfClass("BasePart"))
+		local cp = mk and (mk:FindFirstChild("Cam_Home") or mk:FindFirstChild("CameraPart") or mk:FindFirstChildOfClass("BasePart"))
 			or stage:FindFirstChild("Cam_Home", true) or stage:FindFirstChild("CameraPart", true)
 		if cp and cp:IsA("BasePart") then return cp.CFrame end
 	end
-	local rig = findStageRig(stage)
 	if rig then
 		local h = rig:FindFirstChild("HumanoidRootPart") or rig.PrimaryPart
 		local pos = (h and h:IsA("BasePart")) and h.Position or rig:GetPivot().Position
@@ -162,7 +164,6 @@ function M.setShowcaseCamera(active: boolean)
 	apply(); camConn = RS.RenderStepped:Connect(apply)
 end
 
-local function rh() return require(script.Parent:WaitForChild("ResponsiveAndHover")) end
 function M.fitViewport(...) rh().fitViewport(...) end
 function M.bindCardHovers(grid: Frame) rh().bindCardHovers(grid) end
 
