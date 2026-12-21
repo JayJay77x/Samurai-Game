@@ -1,62 +1,75 @@
--- 04_creator_steps_1_2.luau
--- Edit-mode idempotent chunk: installs GridironUIModules.CreatorSteps12 (Steps 1 & 2).
-
-local StarterGui = game:GetService("StarterGui")
-local mods = StarterGui:WaitForChild("GridironUI"):WaitForChild("GridironUIModules")
-local old = mods:FindFirstChild("CreatorSteps12")
-if old then old:Destroy() end
-
+-- Edit mode: install GridironUIModules.CreatorSteps12.
+local mods = game:GetService("StarterGui"):WaitForChild("GridironUI"):WaitForChild("GridironUIModules")
 local src = [=[
-local D = require(script.Parent:WaitForChild("CreatorData"))
+local P = script.Parent
+local D = require(P:WaitForChild("CreatorData"))
+local UI = require(P:WaitForChild("CreatorUI"))
+local R = require(P:WaitForChild("CreatorRules"))
+local U,V,C = UDim2.new, UDim2.fromOffset, UI.C
 local M = {}
 
-function M.renderStep1(host: ScrollingFrame, st: any, det: any, emit: () -> (), rerender: () -> ())
-	D.mk("UIGridLayout", host, { CellSize = UDim2.new(0.482, 0, 0, 124), CellPadding = UDim2.new(0.032, 0, 0, 10), SortOrder = Enum.SortOrder.LayoutOrder })
-	for i, pos in ipairs(D.POS) do
-		local on = (st.pos.id == pos.id)
-		local c = D.mk("TextButton", host, { BackgroundColor3 = Color3.fromHex(pos.top), Text = "", AutoButtonColor = false, LayoutOrder = i })
-		D.corner(c, 14); D.stroke(c, on and "#FFFFFF" or "#334155", on and 2.2 or 1.1, on and 0 or 0.25)
-		D.mk("UIGradient", c, { Rotation = 135, Color = ColorSequence.new(Color3.fromHex(pos.top), Color3.fromHex(pos.bot)) })
-		D.mk("TextLabel", c, { Size = UDim2.new(1, -24, 0, 36), Position = UDim2.fromOffset(14, 12), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 30, RichText = true, Text = "<i>" .. pos.id .. "</i>", TextColor3 = Color3.new(1, 1, 1), TextXAlignment = Enum.TextXAlignment.Left })
-		D.mk("TextLabel", c, { Size = UDim2.new(1, -24, 0, 16), Position = UDim2.fromOffset(14, 66), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 12, RichText = true, Text = "<i>" .. string.upper(pos.name) .. "</i>", TextColor3 = Color3.new(1, 1, 1), TextXAlignment = Enum.TextXAlignment.Left })
-		D.mk("TextLabel", c, { Size = UDim2.new(1, -24, 0, 16), Position = UDim2.fromOffset(14, 86), BackgroundTransparency = 1, Font = Enum.Font.Gotham, TextSize = 11, Text = pos.role, TextColor3 = Color3.fromHex("#E2E8F0"), TextXAlignment = Enum.TextXAlignment.Left })
-		c.MouseButton1Click:Connect(function() st.pos = pos; emit(); rerender() end)
-	end
-	det.cat.Text = "YOUR POSITION"; det.tit.Text = "<i>" .. st.pos.name .. "</i>"; det.desc.Text = st.pos.desc; D.clear(det.body)
-	D.mk("TextLabel", det.body, { Size = UDim2.new(1, 0, 0, 22), BackgroundTransparency = 1, Font = Enum.Font.GothamMedium, TextSize = 12, TextColor3 = Color3.fromHex("#94A3B8"), Text = "Next: pick how you play " .. st.pos.name .. ".", TextXAlignment = Enum.TextXAlignment.Left })
+local function caps(p,st,heading)
+	local pitch = math.clamp(math.floor((st.detailHeight-29)/5),31,51)
+	UI.text(p,heading,V(1,0),U(1,-8,0,22),12,C.textMuted)
+	local group = UI.box(p,"Caps",V(1,29),U(1,-8,0,5*pitch))
+	UI.bars(group,UI.averages(R.getCaps(st)),pitch)
 end
 
-function M.renderStep2(host: ScrollingFrame, st: any, det: any, emit: () -> (), rerender: () -> ())
-	D.mk("UIListLayout", host, { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder })
-	for i, s in ipairs(D.STYLES) do
-		local on = (st.style.name == s.name)
-		local c = D.mk("TextButton", host, { Size = UDim2.new(1, -4, 0, 84), BackgroundColor3 = on and Color3.fromHex("#0F2D1E") or Color3.fromHex("#0D121C"), Text = "", AutoButtonColor = false, LayoutOrder = i })
-		D.corner(c, 14); D.stroke(c, on and "#FFFFFF" or "#293347", on and 2 or 1.1)
-		D.mk("TextLabel", c, { Size = UDim2.new(1, -24, 0, 20), Position = UDim2.fromOffset(14, 10), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 15, RichText = true, Text = "<i>" .. s.name .. "</i>", TextColor3 = Color3.new(1, 1, 1), TextXAlignment = Enum.TextXAlignment.Left })
-		D.mk("TextLabel", c, { Size = UDim2.new(1, -24, 0, 15), Position = UDim2.fromOffset(14, 30), BackgroundTransparency = 1, Font = Enum.Font.Gotham, TextSize = 11, Text = s.desc, TextColor3 = Color3.fromHex("#CBD5E1"), TextXAlignment = Enum.TextXAlignment.Left })
-		local row = D.mk("Frame", c, { Size = UDim2.new(1, -24, 0, 24), Position = UDim2.fromOffset(14, 50), BackgroundTransparency = 1 })
-		D.mk("UIListLayout", row, { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6) })
-		for _, pl in ipairs(s.pills) do
-			local pf = D.mk("Frame", row, { Size = UDim2.fromOffset(104, 22), BackgroundColor3 = Color3.fromHex("#090D16"), BackgroundTransparency = 0.25 }); D.corner(pf, 11)
-			D.mk("TextLabel", pf, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 10, RichText = true, Text = '<font color="#FACC15">' .. pl[1] .. "</font> " .. pl[2], TextColor3 = Color3.fromHex("#E2E8F0") })
-		end
-		c.MouseButton1Click:Connect(function() st.style = s; emit(); rerender() end)
+function M.renderStep1(host,st,det,emit,render)
+	local pitch = math.clamp(math.floor(st.listHeight/3),115,169)
+	for i,pos in ipairs(D.POS) do
+		local on = pos==st.pos
+		local b = UI.card(host,pos.id,U((i-1)%2/2,4,0,math.floor((i-1)/2)*pitch+3),U(0.5,-13,0,pitch-12),on,function()
+			if st.pos~=pos then
+				st.pos = pos
+				if st.secondary==pos.id then st.secondary = nil end
+				st.err = nil
+				emit()
+				render()
+			end
+		end,Color3.fromHex(pos.top))
+		if not on then UI.gradient(b,Color3.fromHex(pos.bot),C.bgCharcoal,135) end
+		UI.text(b,pos.id,V(14,5),U(1,-30,0.43,0),39,nil,"Display")
+		UI.text(b,string.upper(pos.name),U(0,15,0.48,0),U(1,-30,0.23,0),16)
+		UI.text(b,pos.role,U(0,15,0.71,0),U(1,-30,0.2,0),14,C.textSecondary)
+		if on then UI.box(b,"Selected",U(1,-28,0,14),V(13,13),C.greenBright,7) end
 	end
-	local sp = D.mk("Frame", host, { Size = UDim2.new(1, -4, 0, 42), BackgroundTransparency = 1, LayoutOrder = 10 })
-	D.mk("TextLabel", sp, { Size = UDim2.fromOffset(122, 30), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 11, TextColor3 = Color3.fromHex("#CBD5E1"), Text = "SECOND POSITION", TextXAlignment = Enum.TextXAlignment.Left })
-	local pb = D.mk("Frame", sp, { Size = UDim2.new(1, -126, 0, 30), Position = UDim2.fromOffset(126, 0), BackgroundTransparency = 1 })
-	D.mk("UIListLayout", pb, { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6) })
-	for _, code in ipairs({ "RB", "CB", "S", "DL" }) do
-		local on = (st.secPos == code)
-		local b = D.mk("TextButton", pb, { Size = UDim2.fromOffset(48, 28), BackgroundColor3 = on and Color3.new(1, 1, 1) or Color3.fromHex("#111722"), Font = Enum.Font.GothamBlack, TextSize = 11, TextColor3 = on and Color3.fromHex("#090D16") or Color3.fromHex("#CBD5E1"), Text = code, AutoButtonColor = false })
-		D.corner(b, 14); D.stroke(b, on and "#FFFFFF" or "#293347", 1)
-		b.MouseButton1Click:Connect(function() st.secPos = code; emit(); rerender() end)
-	end
-	det.cat.Text = string.upper(st.pos.name); det.tit.Text = "<i>" .. st.style.name .. "</i>"; det.desc.Text = st.style.desc; D.showBars(det.body, st.style.bars, st.style.weak)
+	local p = UI.detail(det,"YOUR POSITION",string.upper(st.pos.name),st.pos.desc)
+	caps(p,st,"AVERAGE CAPS   /   CURRENT FRAME")
 end
 
+function M.renderStep2(host,st,det,emit,render)
+	local pitch = math.clamp(math.floor((st.listHeight-90)/#D.STYLES),84,136)
+	for i,opt in ipairs(D.STYLES) do
+		local on = st.style==opt
+		local b = UI.card(host,opt.key,V(3,3+(i-1)*pitch),U(1,-10,0,pitch-11),on,function()
+			st.style = opt
+			emit()
+			render()
+		end)
+		UI.text(b,string.format("%02d",i),V(18,0),U(0,58,1,0),32,on and C.greenBright or C.textSubtle,"Display")
+		UI.text(b,opt.name,U(0,86,0.17,0),U(1,-103,0.36,0),23,nil,"Display")
+		UI.text(b,opt.desc,U(0,87,0.55,0),U(1,-104,0.27,0),15,C.textSecondary)
+	end
+	local y = #D.STYLES*pitch+4
+	UI.text(host,"SECOND POSITION   /   AUTO SPEND",V(6,y),U(1,-18,0,22),13,C.textSecondary)
+	local index = 0
+	for _,pos in ipairs(D.POS) do
+		if pos==st.pos then continue end
+		UI.pill(host,pos.id,U(index/5,4,0,y+27),U(0.2,-11,0,st.mobile and 53 or 40),st.secondary==pos.id,function()
+			if st.secondary==pos.id then st.secondary=nil else st.secondary=pos.id end
+			render()
+		end,15)
+		index += 1
+	end
+	local p = UI.detail(det,st.pos.id.."   /   PLAY STYLE",st.style.name,st.style.desc)
+	caps(p,st,"YOUR FRAME   /   AVERAGE CAPS")
+end
 return M
 ]=]
 
-local m = Instance.new("ModuleScript"); m.Name = "CreatorSteps12"; m.Source = src; m.Parent = mods
-print("[f17_screens 04] Installed CreatorSteps12.")
+local m = mods:FindFirstChild("CreatorSteps12") or Instance.new("ModuleScript")
+m.Name = "CreatorSteps12"
+m.Source = src
+m.Parent = mods
+print("[Gridiron] Installed CreatorSteps12")

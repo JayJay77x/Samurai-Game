@@ -1,66 +1,90 @@
--- 07b_creator_ratings_mobile.luau
--- Idempotent chunk: installs GridironUIModules.CreatorStep5Mobile (Portrait/Phone pinned Points+OVR+tappable Badges, category switcher, thumb-size rows).
-
+-- Edit mode: install GridironUIModules.CreatorRatingDetail.
 local mods = game:GetService("StarterGui"):WaitForChild("GridironUI"):WaitForChild("GridironUIModules")
-local old = mods:FindFirstChild("CreatorStep5Mobile"); if old then old:Destroy() end
-
 local src = [=[
-local D = require(script.Parent:WaitForChild("CreatorData"))
-local H, U, UO, V2 = Color3.fromHex, UDim2.new, UDim2.fromOffset, Vector2.new
-local FB, FBL, FR, XL = Enum.Font.GothamBold, Enum.Font.GothamBlack, Enum.Font.Gotham, Enum.TextXAlignment.Left
+local UI = require(script.Parent:WaitForChild("CreatorUI"))
+local R = require(script.Parent:WaitForChild("CreatorRules"))
+local U, V, C = UDim2.new, UDim2.fromOffset, UI.C
 local M = {}
 
-local function commas(n: number): string
-	local s = tostring(math.floor(n)):reverse():gsub("(%d%d%d)", "%1,"):reverse()
-	return (s:sub(1, 1) == ",") and s:sub(2) or s
-end
-local function lb(p: Instance, pr: { [string]: any }) pr.BackgroundTransparency = pr.BackgroundTransparency or 1; pr.TextColor3 = pr.TextColor3 or Color3.new(1, 1, 1); return D.mk("TextLabel", p, pr) end
+local help = {
+	Speed = "Pull away in open space or chase down a runner.",
+	Acceleration = "Reach top speed sooner after the snap or a cut.",
+	Agility = "Plant and turn quickly when a route breaks.",
+	Strength = "Hold your ground through blocks and contact.",
+	Jumping = "Get above a defender for a high pass.",
+	Stamina = "Keep your burst late in a long drive.",
+	Awareness = "Read the play and react to developing threats.",
+	ShortAccuracy = "Hit quick slants and checkdowns in stride.",
+	MediumAccuracy = "Place the ball between coverage on intermediate routes.",
+	DeepAccuracy = "Lead receivers downfield on long throws.",
+	ThrowPower = "Drive the ball farther and into tighter windows.",
+	ThrowOnRun = "Keep passes on target when rolling out of the pocket.",
+	Catching = "Secure the pass before turning upfield.",
+	CatchInTraffic = "Hang on to the ball with a defender closing in.",
+	RouteRunning = "Create separation with sharper route breaks.",
+	Release = "Beat press coverage at the line of scrimmage.",
+	Carrying = "Protect the ball when a tackler makes contact.",
+	ChangeOfDirection = "Cut back into a lane without losing momentum.",
+	BreakTackle = "Stay on your feet through the first hit.",
+	ManCoverage = "Stay on a receiver through changes of direction.",
+	ZoneCoverage = "Close on throws into your area of the field.",
+	Press = "Disrupt a receiver's release at the line.",
+	Tackling = "Wrap up the ball carrier in the open field.",
+	HitPower = "Deliver stronger contact when you meet the runner.",
+}
 
-function M.renderMobile(host: ScrollingFrame, st: any, caps: { [string]: number }, pts: any, counts: { [string]: number }, stepAttr: any, emit: () -> (), rerender: () -> ())
-	D.mk("UIListLayout", host, { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder })
-	local ovrVal, badgeTot = pts.potentialOVR, counts.Total or 0
-	local top = D.mk("Frame", host, { Size = U(1, -4, 0, 56), BackgroundColor3 = H("#0A101D"), LayoutOrder = 1 }); D.corner(top, 12); D.stroke(top, "#2A354D", 1.1)
-	lb(top, { Size = UO(104, 14), Position = UO(12, 6), Font = FB, TextSize = 9, TextColor3 = H("#94A3B8"), Text = "POINTS LEFT", TextXAlignment = XL })
-	lb(top, { Size = UO(104, 26), Position = UO(12, 20), Font = FBL, TextSize = 20, Text = commas(pts.remaining), TextXAlignment = XL })
-	local bt = D.mk("TextButton", top, { Size = UO(104, 32), Position = U(1, -10, 0.5, 0), AnchorPoint = V2(1, 0.5), BackgroundColor3 = H("#11192B"), Font = FBL, TextSize = 11, TextColor3 = H("#FACC15"), Text = "BADGES · " .. badgeTot, AutoButtonColor = false })
-	D.corner(bt, 16); D.stroke(bt, "#FACC15", 1, 0.4); bt.MouseButton1Click:Connect(function() st.showBadges = not st.showBadges; rerender() end)
-	local ot = D.mk("Frame", top, { Size = U(1, -242, 0, 8), Position = U(0, 122, 0.5, 6), BackgroundColor3 = H("#1E293B"), BorderSizePixel = 0 }); D.corner(ot, 4)
-	D.corner(D.mk("Frame", ot, { Size = U(math.clamp((ovrVal - 25) / 74, 0.05, 1), 0, 1, 0), BackgroundColor3 = H(ovrVal >= 99 and "#22C55E" or "#FACC15"), BorderSizePixel = 0 }), 4)
-	lb(top, { Size = U(1, -242, 0, 16), Position = U(0, 122, 0, 8), Font = FBL, TextSize = 11, TextColor3 = H(ovrVal >= 99 and "#22C55E" or "#FACC15"), Text = ovrVal .. " / 99 POT OVR" })
-
-	if st.showBadges then
-		local bd = D.mk("Frame", host, { Size = U(1, -4, 0, 38), BackgroundColor3 = H("#11192B"), LayoutOrder = 2 }); D.corner(bd, 10); D.stroke(bd, "#2A354D", 1)
-		D.mk("UIGridLayout", bd, { CellSize = U(0.195, 0, 1, 0), CellPadding = U(0.006, 0, 0, 0) })
-		for _, bm in ipairs({ { "PASS", "Passing" }, { "REC", "Receiving" }, { "BALL", "Ball Carrier" }, { "DEF", "Defense" }, { "PHYS", "Physicals" } }) do
-			lb(bd, { Font = FB, TextSize = 9, TextColor3 = H("#E2E8F0"), Text = bm[1] .. ": " .. tostring(counts[bm[2]] or 0) })
+function M.show(det, st, it, cat, caps, pts, badges, render)
+	local p = UI.detail(det,cat.id,string.upper(it.lbl),help[it.k],cat.accent)
+	local limit, val = caps[it.k], st.stats[it.k]
+	local note = UI.box(p,"Ceiling",V(0,0),U(1,-6,0,80),C.goldWash,10)
+	UI.text(note,"WHY IS "..limit.." THE MAX?",V(12,6),U(1,-24,0,18),13,C.gold)
+	local diff = limit - (R.getCaps(st.baseline)[it.k])
+	local reason = diff == 0 and "at the standard frame cap" or string.format("%+d from the standard frame",diff)
+	UI.text(note,string.format("%s  /  %s  /  %d lb\n%s is %s.",st.pos.id,UI.ft(st.h),st.w,it.lbl,reason),
+		V(12,24),U(1,-24,0,51),13,C.textSecondary,"Body")
+	local cost = "At maximum"
+	if val < limit then
+		local trial = table.clone(st)
+		trial.stats = table.clone(st.stats)
+		trial.stats[it.k] += 1
+		local ok,nextPts = pcall(R.calcPoints,trial,caps)
+		if ok then
+			local amount = nextPts.spent - pts.spent
+			cost = "Next upgrade: "..amount..(amount == 1 and " point" or " points")
+			if amount > pts.remaining then cost = "Need "..(amount-pts.remaining).." more points" end
+		else
+			cost = "Upgrade unavailable"
 		end
 	end
-
-	local tabs = D.mk("Frame", host, { Size = U(1, -4, 0, 36), BackgroundTransparency = 1, LayoutOrder = 3 })
-	D.mk("UIGridLayout", tabs, { CellSize = U(0.192, 0, 1, 0), CellPadding = U(0.01, 0, 0, 0) })
-	st.mCat = st.mCat or "PASSING"
-	for _, c in ipairs({ { "PASSING", "PASS", "#38BDF8" }, { "RECEIVING", "REC", "#22C55E" }, { "BALL CARRIER", "BALL", "#F59E0B" }, { "DEFENSE", "DEF", "#EF4444" }, { "PHYSICALS", "PHYS", "#A855F7" } }) do
-		local on = (st.mCat == c[1])
-		local b = D.mk("TextButton", tabs, { BackgroundColor3 = on and H(c[3]) or H("#111722"), Font = FBL, TextSize = 10, TextColor3 = on and H("#090D16") or H("#CBD5E1"), Text = c[2], AutoButtonColor = false })
-		D.corner(b, 10); b.MouseButton1Click:Connect(function() st.mCat = c[1]; rerender() end)
+	UI.text(p,cost,V(2,84),U(1,-6,0,26),14,C.gold)
+	local counts = badges.counts
+	if badges.unavailable then
+		UI.text(p,"Badge data unavailable",V(2,116),U(1,-6,0,22),13,C.textMuted)
+		return
 	end
-
-	local items, colHex = D.PHYSICALS, "#A855F7"
-	for _, c in ipairs(D.SKILL_CATS) do if c.id == st.mCat then items = c.items; colHex = c.col break end end
-	for i, it in ipairs(items) do
-		local cap = caps[it.k] or 85; local val = math.min(st.stats[it.k] or 25, cap); st.stats[it.k] = val
-		local r = D.mk("Frame", host, { Size = U(1, -4, 0, 52), BackgroundColor3 = H("#0D121C"), LayoutOrder = 3 + i }); D.corner(r, 12); D.stroke(r, "#253147", 1)
-		lb(r, { Size = U(0.46, 0, 0, 18), Position = UO(12, 8), Font = FB, TextSize = 12, Text = it.lbl, TextXAlignment = XL })
-		lb(r, { Size = U(0.46, 0, 0, 14), Position = UO(12, 28), Font = FR, TextSize = 10, TextColor3 = H("#94A3B8"), Text = "MAX " .. cap, TextXAlignment = XL })
-		local bm = D.mk("TextButton", r, { Size = UO(42, 40), Position = U(1, -138, 0.5, 0), AnchorPoint = V2(0, 0.5), BackgroundColor3 = H("#1E293B"), Font = FBL, TextSize = 16, TextColor3 = Color3.new(1, 1, 1), Text = "-" }); D.corner(bm, 10)
-		lb(r, { Size = UO(46, 40), Position = U(1, -94, 0.5, 0), AnchorPoint = V2(0, 0.5), Font = FBL, TextSize = 18, TextColor3 = H(colHex), Text = tostring(val) })
-		local bp = D.mk("TextButton", r, { Size = UO(42, 40), Position = U(1, -48, 0.5, 0), AnchorPoint = V2(0, 0.5), BackgroundColor3 = H(colHex), Font = FBL, TextSize = 16, TextColor3 = H("#090D16"), Text = "+" }); D.corner(bp, 10)
-		bm.MouseButton1Click:Connect(function() stepAttr(st, caps, it.k, -5, emit, rerender) end); bp.MouseButton1Click:Connect(function() stepAttr(st, caps, it.k, 5, emit, rerender) end)
+	local total = counts.Total or "—"
+	UI.text(p,"POTENTIAL BADGES  /  "..total,V(2,116),U(1,-6,0,22),13,C.textSecondary)
+	local y = 146
+	for _, c in ipairs(UI.categories) do
+		if st.allBadges or c == cat then
+			local line = UI.box(p,c.id,V(0,y),U(1,-6,0,42),C.bgGraphite,9)
+			UI.box(line,"Accent",V(12,15),V(12,12),c.accent,6)
+			UI.text(line,c.id,V(34,0),U(1,-100,1,0),13)
+			UI.text(line,counts[c.bKey] or "—",U(1,-62,0,0),U(0,48,1,0),21,C.gold,"Display",Enum.TextXAlignment.Right)
+			y += 48
+		end
 	end
+	UI.pill(p,st.allBadges and "Selected group" or "All groups",V(1,y+3),U(1,-8,0,st.mobile and 54 or 38),false,function()
+		st.allBadges = not st.allBadges
+		render()
+	end,14)
 end
 
 return M
 ]=]
 
-local m = Instance.new("ModuleScript"); m.Name = "CreatorStep5Mobile"; m.Source = src; m.Parent = mods
-print("[f17_screens 07b] OK")
+local m = mods:FindFirstChild("CreatorRatingDetail") or Instance.new("ModuleScript")
+m.Name = "CreatorRatingDetail"
+m.Source = src
+m.Parent = mods
+print("[Gridiron] Installed CreatorRatingDetail")

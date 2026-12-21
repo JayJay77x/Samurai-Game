@@ -1,73 +1,96 @@
--- 05a_creator_step3_body.luau
--- Idempotent chunk: installs GridironUIModules.CreatorStep3 (Step 3 Height/Wingspan/Weight/BodyType live cap tradeoffs).
-
+-- Edit mode: install GridironUIModules.CreatorStep3.
 local mods = game:GetService("StarterGui"):WaitForChild("GridironUI"):WaitForChild("GridironUIModules")
-local old = mods:FindFirstChild("CreatorStep3"); if old then old:Destroy() end
-
 local src = [=[
-local D = require(script.Parent:WaitForChild("CreatorData"))
-local R = require(script.Parent:WaitForChild("CreatorRules"))
-local H, U, UO, V2 = Color3.fromHex, UDim2.new, UDim2.fromOffset, Vector2.new
-local FB, FBL, FR, XL = Enum.Font.GothamBold, Enum.Font.GothamBlack, Enum.Font.Gotham, Enum.TextXAlignment.Left
+local P = script.Parent
+local UI = require(P:WaitForChild("CreatorUI"))
+local D = require(P:WaitForChild("CreatorData"))
+local R = require(P:WaitForChild("CreatorRules"))
+local U, V, C = UDim2.new, UDim2.fromOffset, UI.C
 local M = {}
 
-local function ftIn(inches: number): string return string.format("%d'%d\"", math.floor(inches / 12), inches % 12) end
-
-function M.renderStep3(host: ScrollingFrame, st: any, det: any, emit: () -> (), rerender: () -> ())
-	D.mk("UIListLayout", host, { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder })
-	local Pos = R.positions()
-	local phys = Pos and Pos.GetPhysical and Pos.GetPhysical(st.pos.id)
-	local hMin, hMax = (phys and phys.height[1]) or 68, (phys and phys.height[2]) or 78
-	local wMin, wMax = (phys and phys.weight[1]) or 170, (phys and phys.weight[2]) or 265
-	st.h = math.clamp(st.h, hMin, hMax)
-	local wsR = R.wingspanRange(st.pos.id, st.h)
-	st.ws = math.clamp(st.ws, wsR.min, wsR.max)
-	st.w = math.clamp(st.w, wMin, wMax)
-
-	local function slider(ord: number, lbl: string, valTxt: string, sub: string, frac: number, dec: () -> (), inc: () -> ())
-		local r = D.mk("Frame", host, { Size = U(1, -4, 0, 68), BackgroundColor3 = H("#0D121C"), LayoutOrder = ord }); D.corner(r, 14); D.stroke(r, "#293347", 1.1)
-		D.mk("TextLabel", r, { Size = UO(130, 14), Position = UO(14, 7), BackgroundTransparency = 1, Font = FB, TextSize = 10, TextColor3 = H("#94A3B8"), Text = lbl, TextXAlignment = XL })
-		D.mk("TextLabel", r, { Size = UO(130, 22), Position = UO(14, 21), BackgroundTransparency = 1, Font = FBL, TextSize = 19, RichText = true, Text = "<i>" .. valTxt .. "</i>", TextColor3 = Color3.new(1, 1, 1), TextXAlignment = XL })
-		D.mk("TextLabel", r, { Size = UO(190, 14), Position = UO(14, 48), BackgroundTransparency = 1, Font = FR, TextSize = 10, TextColor3 = H("#94A3B8"), Text = sub, TextXAlignment = XL })
-		local b1 = D.mk("TextButton", r, { Size = UO(26, 26), Position = U(1, -158, 0.5, 0), AnchorPoint = V2(0, 0.5), BackgroundColor3 = H("#1E293B"), Font = FBL, TextSize = 15, TextColor3 = Color3.new(1, 1, 1), Text = "-" }); D.corner(b1, 13)
-		local tr = D.mk("Frame", r, { Size = UO(80, 6), Position = U(1, -124, 0.5, 0), AnchorPoint = V2(0, 0.5), BackgroundColor3 = H("#1E293B"), BorderSizePixel = 0 }); D.corner(tr, 3)
-		D.corner(D.mk("Frame", tr, { Size = U(math.clamp(frac, 0.05, 1), 0, 1, 0), BackgroundColor3 = H("#FACC15"), BorderSizePixel = 0 }), 3)
-		local b2 = D.mk("TextButton", r, { Size = UO(26, 26), Position = U(1, -36, 0.5, 0), AnchorPoint = V2(0, 0.5), BackgroundColor3 = H("#1E293B"), Font = FBL, TextSize = 15, TextColor3 = Color3.new(1, 1, 1), Text = "+" }); D.corner(b2, 13)
-		b1.MouseButton1Click:Connect(function() dec(); emit(); rerender() end); b2.MouseButton1Click:Connect(function() inc(); emit(); rerender() end)
-	end
-	local function pills(ord: number, lbl: string, cur: string, opts: { string }, pick: (string) -> ())
-		local r = D.mk("Frame", host, { Size = U(1, -4, 0, 58), BackgroundColor3 = H("#0D121C"), LayoutOrder = ord }); D.corner(r, 14); D.stroke(r, "#293347", 1.1)
-		D.mk("TextLabel", r, { Size = UO(104, 14), Position = UO(14, 9), BackgroundTransparency = 1, Font = FB, TextSize = 10, TextColor3 = H("#94A3B8"), Text = lbl, TextXAlignment = XL })
-		D.mk("TextLabel", r, { Size = UO(104, 22), Position = UO(14, 23), BackgroundTransparency = 1, Font = FBL, TextSize = 14, RichText = true, Text = "<i>" .. string.upper(cur) .. "</i>", TextColor3 = Color3.new(1, 1, 1), TextXAlignment = XL })
-		local grp = D.mk("Frame", r, { Size = U(1, -122, 0, 28), Position = U(1, -10, 0.5, 0), AnchorPoint = V2(1, 0.5), BackgroundTransparency = 1 })
-		D.mk("UIListLayout", grp, { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, Padding = UDim.new(0, 4) })
-		for _, o in ipairs(opts) do
-			local on = (cur == o)
-			local b = D.mk("TextButton", grp, { Size = UO(#opts >= 4 and 64 or 68, 26), BackgroundColor3 = on and Color3.new(1, 1, 1) or H("#111722"), Font = FB, TextSize = 9, TextColor3 = on and H("#090D16") or H("#CBD5E1"), Text = string.upper(o), AutoButtonColor = false }); D.corner(b, 13); D.stroke(b, on and "#FFFFFF" or "#293347", 1)
-			b.MouseButton1Click:Connect(function() pick(o); emit(); rerender() end)
-		end
-	end
-
-	slider(1, "HEIGHT", ftIn(st.h), "Taller = better jumping & catch radius", (st.h - hMin) / math.max(1, hMax - hMin), function() st.h = math.max(hMin, st.h - 1) end, function() st.h = math.min(hMax, st.h + 1) end)
-	slider(2, "WINGSPAN", ftIn(st.ws), "Longer = higher catch, press & coverage caps", (st.ws - wsR.min) / math.max(1, wsR.max - wsR.min), function() st.ws = math.max(wsR.min, st.ws - 1) end, function() st.ws = math.min(wsR.max, st.ws + 1) end)
-	slider(3, "WEIGHT", st.w .. " LBS", "Heavier = stronger, slightly less speed", (st.w - wMin) / math.max(1, wMax - wMin), function() st.w = math.max(wMin, st.w - 5) end, function() st.w = math.min(wMax, st.w + 5) end)
-	pills(4, "BODY TYPE", st.bodyType, D.BODY_TYPES, function(v) st.bodyType = v end)
-	pills(5, "HANDED", st.hand, { "RIGHT", "LEFT" }, function(v) st.hand = v end)
-
-	local caps = R.getCaps(st)
-	local baseCaps = R.getCaps({ pos = st.pos, h = (phys and phys.height[3]) or 72, w = (phys and phys.weight[3]) or 195, ws = ((phys and phys.height[3]) or 72) + 2, bodyType = "Athletic" })
-	det.cat.Text = "LIVE CAP TRADEOFFS"; det.tit.Text = string.format("<i>%s · %d lbs · %s WS</i>", ftIn(st.h), st.w, ftIn(st.ws))
-	det.desc.Text = st.bodyType .. " build (" .. st.hand .. "-handed). Live cap shifts from BuilderRules:"; D.clear(det.body)
-	for i, k in ipairs({ { "Speed", "SPEED CAP" }, { "Agility", "AGILITY CAP" }, { "Strength", "STRENGTH CAP" }, { "Jumping", "JUMPING CAP" }, { "Catching", "CATCHING CAP" }, { "Tackling", "TACKLING CAP" } }) do
-		local cVal, diff = caps[k[1]] or 80, (caps[k[1]] or 80) - (baseCaps[k[1]] or 80)
-		local row = D.mk("Frame", det.body, { Size = U(1, 0, 0, 24), BackgroundColor3 = H("#111726"), LayoutOrder = i }); D.corner(row, 7)
-		D.mk("TextLabel", row, { Size = U(0.58, 0, 1, 0), Position = UO(10, 0), BackgroundTransparency = 1, Font = FB, TextSize = 10, TextColor3 = H("#CBD5E1"), Text = k[2], TextXAlignment = XL })
-		D.mk("TextLabel", row, { Size = U(0.38, 0, 1, 0), Position = U(1, -10, 0, 0), AnchorPoint = V2(1, 0), BackgroundTransparency = 1, Font = FBL, TextSize = 11, TextColor3 = H(diff > 0 and "#22C55E" or (diff < 0 and "#F43F5E" or "#F8FAFC")), Text = tostring(cVal) .. (diff ~= 0 and string.format(" (%+d)", diff) or ""), TextXAlignment = Enum.TextXAlignment.Right })
-	end
+function M.normalize(st)
+	local data = R.positions().GetPhysical(st.pos.id)
+	local height,weight = data.height,data.weight
+	local h = height[3] or math.round((height[1]+height[2])/2)
+	local w = weight[3] or math.round((weight[1]+weight[2])/2)
+	st.h = math.clamp(st.h or h,height[1],height[2])
+	st.w = math.clamp(st.w or w,weight[1],weight[2])
+	local ws = R.wingspanRange(st.pos.id,st.h)
+	st.ws = math.clamp(st.ws or ws.default,ws.min,ws.max)
+	st.baseline = {
+		pos=st.pos, h=h, w=w,
+		ws=R.wingspanRange(st.pos.id,h).default, bodyType="Athletic",
+	}
+	return height, weight, ws
 end
 
+function M.renderStep3(host, st, det, emit, render)
+	local height, weight, ws = M.normalize(st)
+	local pitch = math.clamp(math.floor(st.listHeight/5),st.mobile and 87 or 82,116)
+	local function row(i, label, value)
+		local p = UI.card(host,label,V(3,3+(i-1)*pitch),U(1,-10,0,pitch-9))
+		UI.text(p,label,V(16,6),V(126,20),13,C.textSecondary)
+		UI.text(p,string.upper(value),V(15,26),V(140,29),23,nil,"Display")
+		return p
+	end
+	local function slider(i, key, label, lo, hi, delta, format, hint)
+		local val = st[key]
+		local p = row(i,label,format(val))
+		UI.text(p,hint,U(0,16,1,-20),U(0.35,-20,0,18),12,C.textMuted)
+		local side = st.mobile and 60 or 42
+		local function adjust(step)
+			st[key] = math.clamp(val+step,lo,hi)
+			emit()
+			render()
+		end
+		UI.pill(p,"−",U(0.36,0,0.45,-side/2),V(side,side),false,function() adjust(-delta) end,24)
+		UI.pill(p,"+",U(1,-side-12,0.45,-side/2),V(side,side),false,function() adjust(delta) end,24)
+		local frac = (val-lo)/math.max(1,hi-lo)
+		local track = UI.bar(p,U(0.36,side+12,0.4,-3),U(0.64,-2*side-36,0,7),frac,C.gold)
+		UI.box(track,"Knob",U(frac,-7,0,-4),V(15,15),C.textPrimary,8)
+		UI.text(track,format(lo),V(0,11),U(0.5,0,0,15),11)
+		UI.text(track,format(hi),U(0.5,0,0,11),U(0.5,0,0,15),11,nil,"Label",Enum.TextXAlignment.Right)
+	end
+	local function choices(i,key,label,opts)
+		local p = row(i,label,st[key])
+		local group = UI.box(p,"Choices",V(158,0),U(1,-166,1,0))
+		local h = st.mobile and 58 or 40
+		for j,opt in ipairs(opts) do
+			UI.pill(group,string.upper(opt),U((j-1)/#opts,2,0.5,-h/2),U(1/#opts,-5,0,h),st[key]==opt,function()
+				st[key]=opt
+				emit()
+				render()
+			end,12)
+		end
+	end
+	slider(1,"h","HEIGHT",height[1],height[2],1,UI.ft,"Reach vs. speed")
+	slider(2,"w","WEIGHT",weight[1],weight[2],5,function(n) return n.." LB" end,"Power vs. burst")
+	slider(3,"ws","WINGSPAN",ws.min,ws.max,1,UI.ft,"Catch radius")
+	choices(4,"bodyType","BODY TYPE",D.BODY_TYPES)
+	choices(5,"hand","THROWING HAND",{"LEFT","RIGHT"})
+
+	local caps, base = R.getCaps(st), R.getCaps(st.baseline)
+	local p = UI.detail(det, string.upper(st.pos.name), "YOUR FRAME",
+		UI.ft(st.h).."   /   "..st.w.." LB   /   "..UI.ft(st.ws).." REACH\n"..st.bodyType.."   /   "..st.hand.."-handed")
+	UI.text(p,"VS. STANDARD",V(4,0),U(0.5,0,0,20),12,C.textMuted)
+	UI.text(p,"CHANGE",U(0.51,0,0,0),U(0.26,0,0,20),11,C.textMuted)
+	UI.text(p,"MAX",U(0.80,0,0,0),U(0.2,0,0,20),11,C.gold)
+	local rowH = math.clamp(math.floor((st.detailHeight-26)/6),25,48)
+	for i,key in ipairs({"Speed","Agility","Strength","Jumping","Catching","Tackling"}) do
+		local value = caps[key]
+		local diff = value - (base[key])
+		local line = UI.box(p,key,V(0,26+(i-1)*rowH),U(1,-6,0,rowH-4),C.bgGraphite,10)
+		UI.text(line,key,V(13,0),U(0.5,-14,1,0),15)
+		UI.text(line,diff == 0 and "—" or string.format("%+d",diff),U(0.54,0,0,0),U(0.25,0,1,0),17,
+			diff>0 and C.greenBright or diff<0 and C.redBorder or C.textMuted,"Display")
+		UI.text(line,value,U(0.82,0,0,0),U(0.18,0,1,0),21,nil,"Display")
+	end
+end
 return M
 ]=]
 
-local m = Instance.new("ModuleScript"); m.Name = "CreatorStep3"; m.Source = src; m.Parent = mods
-print("[f17_screens 05a] OK")
+local m = mods:FindFirstChild("CreatorStep3") or Instance.new("ModuleScript")
+m.Name = "CreatorStep3"
+m.Source = src
+m.Parent = mods
+print("[Gridiron] Installed CreatorStep3")
