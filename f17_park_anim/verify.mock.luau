@@ -190,3 +190,152 @@ end
 
 verify("f2/rig/", 7, true)
 verify("anim/", 4, false)
+
+local function signal()
+	local callbacks = {}
+	return {
+		Connect = function(_, callback)
+			table.insert(callbacks, callback)
+			return { Disconnect = function() callbacks[table.find(callbacks, callback)] = false end }
+		end,
+		fire = function(...)
+			for _, callback in ipairs(table.clone(callbacks)) do
+				if callback then callback(...) end
+			end
+		end,
+	}
+end
+
+local function verifyParkCamera()
+	local workspace = make("Workspace", "Workspace")
+	local starter = make("StarterPlayer", "StarterPlayer")
+	local scripts = make("StarterPlayerScripts", "StarterPlayerScripts", starter)
+	local starterGui = make("StarterGui", "StarterGui")
+	local gui = make("ScreenGui", "GridironUI", starterGui)
+	local root = make("Frame", "Root", gui)
+	local modules = make("Folder", "GridironUIModules", gui)
+	local playerGui = make("Folder", "PlayerGui")
+	gui.Enabled, root.Visible = true, true
+	local services = {
+		StarterPlayer = starter, StarterGui = starterGui, RunService = { IsRunning = function() return false end },
+	}
+	local env = {
+		workspace = workspace, Instance = Instance, Enum = rbx.Enum, CFrame = CFrame, Vector3 = Vector3,
+		game = { PlaceId = 0, GetService = function(_, name) return assert(services[name], name) end },
+		warn = error,
+	}
+	local function install(path, checkSize)
+		local source = fs.readFile(path)
+		if checkSize then assert(#source < 8000) end
+		compile(source, path, env)()
+	end
+
+	install("f17_hub/07_stage_and_viewport.luau")
+	install("f11/stage/08_showcase_camera_client.luau")
+	install("f17_bugfix/00_fix_floating_character_p0.luau")
+	local legacy, stage = scripts.GridironShowcaseCamera, modules.StageAndViewport
+	local oldLegacy, oldStage = legacy.Source, stage.Source
+	gui.Parent = playerGui
+	local scenery = make("Model", "GridironShowcaseStage", workspace)
+	local marker = make("Part", "Cam_Home", make("Folder", "CameraMarkers", scenery))
+	marker.CFrame = CFrame.new(0, 223, 4010)
+	local char = make("Model", "PlayerCharacter", workspace)
+	local hum = make("Humanoid", "Humanoid", char)
+	local hrp = make("Part", "HumanoidRootPart", char)
+	hrp.Position = Vector3.new(0, 3, 1010)
+	hrp.CFrame = CFrame.new(hrp.Position)
+	local cameraTypes = rbx.Enum.CameraType
+
+	local function start()
+		local render = signal()
+		local input = { InputBegan = signal(), InputChanged = signal(), InputEnded = signal() }
+		local showcase = { SetMode = { Event = signal() }, RefreshRig = { Event = signal() } }
+		local player = { Character = char, CameraMaxZoomDistance = 128, CharacterAdded = signal() }
+		function player:WaitForChild(name) return assert(name == "PlayerGui" and playerGui) end
+		services.Players = { LocalPlayer = player }
+		services.RunService.RenderStepped = render
+		services.UserInputService, services.Lighting = input, {}
+		services.ReplicatedStorage = {
+			WaitForChild = function(_, name) return assert(name == "GridironShowcase" and showcase) end,
+			FindFirstChild = function() return nil end,
+		}
+		local camera = { ViewportSize = rbx.Vector2.new(1920, 1080), CFrame = CFrame.new(), CameraType = cameraTypes.Custom }
+		local runtime = table.clone(env)
+		runtime.workspace = {
+			CurrentCamera = camera, StreamingEnabled = false,
+			WaitForChild = function(_, name) return assert(workspace:FindFirstChild(name)) end,
+			FindFirstChild = function(_, name) return workspace:FindFirstChild(name) end,
+		}
+		local controller = compile(stage.Source, stage.Name, runtime)()
+		compile(legacy.Source, legacy.Name, runtime)()
+		root.Visible = true
+		controller.setShowcaseCamera(true)
+		render.fire(1 / 60)
+		assert(camera.CameraType == cameraTypes.Scriptable and (camera.CFrame.Position - hrp.Position).Magnitude > 2900)
+		return controller, camera, render, player
+	end
+
+	local controller, camera, render = start()
+	root.Visible = false
+	controller.setShowcaseCamera(false)
+	assert(camera.CameraType == cameraTypes.Custom and camera.CameraSubject == hum)
+	render.fire(1 / 60)
+	assert(camera.CameraType == cameraTypes.Scriptable and (camera.CFrame.Position - hrp.Position).Magnitude > 2900,
+		"unpatched showcase camera retakes ownership after the release")
+
+	gui.Parent = starterGui
+	install("f17_bugfix/03_park_camera_handoff.luau", true)
+	local newLegacy, newStage = legacy.Source, stage.Source
+	assert(newLegacy ~= oldLegacy and newStage ~= oldStage)
+	assert(newLegacy:find("-- f17_bugfix:p0_ground_rig", 1, true))
+	assert(newLegacy:find("getTurfTopY() + (rig:GetPivot().Position.Y - getLowestFootY(rig))", 1, true))
+	install("f17_bugfix/03_park_camera_handoff.luau", true)
+	assert(newLegacy == legacy.Source and newStage == stage.Source)
+	gui.Parent = playerGui
+
+	local function assertGameplayCamera(cam)
+		assert(cam.CameraType == cameraTypes.Custom and cam.CameraSubject == hum and cam.FieldOfView == 70)
+		assert((cam.CFrame.Position - hrp.Position).Magnitude < 20)
+		assert(cam.Focus.Position == hrp.Position + Vector3.new(0, 2, 0))
+	end
+
+	local player
+	controller, camera, render, player = start()
+	root.Visible = false
+	controller.setShowcaseCamera(false)
+	render.fire(1 / 60)
+	assertGameplayCamera(camera)
+
+	root.Visible = true
+	controller.setShowcaseCamera(true)
+	render.fire(1 / 60)
+	assert(camera.CameraType == cameraTypes.Scriptable)
+	root.Visible = false
+	player.Character = nil
+	controller.setShowcaseCamera(false)
+	render.fire(1 / 60)
+	player.Character = char
+	hrp.Parent = nil
+	render.fire(1 / 60)
+	hrp.Parent = char
+	render.fire(1 / 60)
+	assertGameplayCamera(camera)
+	local manual = CFrame.new(0, 12, 1025)
+	camera.CFrame = manual
+	render.fire(1 / 60)
+	assert(camera.CFrame == manual)
+
+	root.Visible = true
+	controller.setShowcaseCamera(true)
+	player.Character = nil
+	root.Visible = false
+	controller.setShowcaseCamera(false)
+	root.Visible = true
+	controller.setShowcaseCamera(true)
+	player.Character = char
+	render.fire(1 / 60)
+	assert(camera.CameraType == cameraTypes.Scriptable)
+	print("Park camera: reproduced stale showcase ownership; verified grounded patch compatibility, release, delayed rig, and reopening")
+end
+
+verifyParkCamera()
