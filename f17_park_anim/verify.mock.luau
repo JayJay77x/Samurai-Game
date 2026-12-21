@@ -213,7 +213,7 @@ rbx.implementProperty("TextButton", "MouseButton1Click", function(button)
 	return buttonClicks[button]
 end)
 
-local function verifyParkCamera(revision, groundingRevision)
+local function verifyParkCamera(revision, groundingRevision, homeRevision)
 	local workspace = make("Workspace", "Workspace")
 	local starter = make("StarterPlayer", "StarterPlayer")
 	local scripts = make("StarterPlayerScripts", "StarterPlayerScripts", starter)
@@ -258,10 +258,12 @@ local function verifyParkCamera(revision, groundingRevision)
 	local services = {
 		StarterPlayer = starter, StarterGui = starterGui, ServerStorage = make("ServerStorage", "ServerStorage"),
 		RunService = { IsRunning = function() return false end, IsStudio = function() return true end },
+		GuiService = { GetGuiInset = function() return rbx.Vector2.zero end }, TweenService = {},
 	}
 	local env = {
 		workspace = workspace, Instance = Instance, Enum = rbx.Enum, CFrame = CFrame, Vector3 = Vector3,
-		Vector2 = rbx.Vector2, UDim2 = rbx.UDim2, Color3 = rbx.Color3, task = { spawn = noOp },
+		Vector2 = rbx.Vector2, UDim = rbx.UDim, UDim2 = rbx.UDim2, Color3 = rbx.Color3,
+		TweenInfo = { new = function(...) return { ... } end }, task = { spawn = noOp },
 		RaycastParams = { new = function() return {} end },
 		game = { PlaceId = 113912396823399, GetService = function(_, name) return assert(services[name], name) end },
 		warn = error,
@@ -279,8 +281,16 @@ local function verifyParkCamera(revision, groundingRevision)
 		compile(source, path, env)()
 	end
 
-	install("f17_hub/07_stage_and_viewport.luau")
-	install("f17_hub/08_hub_controller_patch.luau")
+	local stagePath = "f17_hub/07_stage_and_viewport.luau"
+	local cameraPath = "f11/stage/08_showcase_camera_client.luau"
+	local p0Path = "f17_bugfix/00_fix_floating_character_p0.luau"
+	local handoffPath = "f17_bugfix/03_park_camera_handoff.luau"
+	install(stagePath, false, homeRevision)
+	if homeRevision then
+		rbx.implementProperty("TextButton", "Destroying", signal)
+		install("f17_hub/07b_responsive_and_hover.luau", true, homeRevision)
+	end
+	install("f17_hub/08_hub_controller_patch.luau", true, homeRevision)
 	local scenery = make("Model", "GridironShowcaseStage", workspace)
 	local stand = make("Part", "RigStandPoint", scenery)
 	stand.Position = Vector3.new(0, 220, 4000)
@@ -338,12 +348,13 @@ local function verifyParkCamera(revision, groundingRevision)
 		plantedPose = { turfY = turfY, root = rig.HumanoidRootPart.CFrame,
 			left = rig.LeftFoot.CFrame, right = rig.RightFoot.CFrame }
 	end
-	install("f11/stage/08_showcase_camera_client.luau", true, revision)
+	install(cameraPath, true, revision)
+	local plainLegacy = scripts.GridironShowcaseCamera.Source
 	if groundingRevision then
 		install("f11/stage/09_rig2_showcase_stance.luau", true, revision)
 		stance = scripts.GridironRig2Stance
 	end
-	install("f17_bugfix/00_fix_floating_character_p0.luau")
+	install(p0Path)
 	local legacy, stage = scripts.GridironShowcaseCamera, modules.StageAndViewport
 	local oldLegacy, oldStage = legacy.Source, stage.Source
 	gui.Parent = playerGui
@@ -427,6 +438,16 @@ local function verifyParkCamera(revision, groundingRevision)
 			end,
 		}
 		runtime.script = stage
+		if homeRevision then
+			local responsive = modules.ResponsiveAndHover
+			local liveResponsive = compile(responsive.Source, responsive.Name, runtime)()
+			local groundRig = liveResponsive.groundRig
+			liveResponsive.groundRig = function(...)
+				state.grounds += 1
+				return groundRig(...)
+			end
+			dependencies.ResponsiveAndHover = liveResponsive
+		end
 		local controller = compile(stage.Source, stage.Name, runtime)()
 		controller.refreshAll, controller.refreshViewport, controller.bindDragOrbit = noOp, noOp, noOp
 		dependencies.StageAndViewport = controller
@@ -450,6 +471,7 @@ local function verifyParkCamera(revision, groundingRevision)
 	end
 
 	local camera, render, player, input, state = start()
+	if homeRevision then assert(grid:GetAttribute("ResponsiveApplied") == true and play.Size.X.Offset == 64) end
 	if revision then
 		drag(input, render)
 		assert(camera.CFrame == marker.CFrame, "unpatched hub writer overwrites the planted orbit")
@@ -463,12 +485,12 @@ local function verifyParkCamera(revision, groundingRevision)
 		"unpatched showcase camera retakes ownership after the release")
 
 	gui.Parent = starterGui
-	install("f17_bugfix/03_park_camera_handoff.luau", true)
+	install(handoffPath, true)
 	local newLegacy, newStage = legacy.Source, stage.Source
 	assert(newLegacy ~= oldLegacy and newStage ~= oldStage)
 	assert(newLegacy:find("-- f17_bugfix:p0_ground_rig", 1, true))
 	assert(newLegacy:find("getTurfTopY() + (rig:GetPivot().Position.Y - getLowestFootY(rig))", 1, true))
-	install("f17_bugfix/03_park_camera_handoff.luau", true)
+	install(handoffPath, true)
 	assert(newLegacy == legacy.Source and newStage == stage.Source)
 	gui.Parent = playerGui
 
@@ -546,7 +568,118 @@ local function verifyParkCamera(revision, groundingRevision)
 	if groundingRevision then
 		print(("Rig 2 (%s): both sole gaps <0.001 studs, root and feet unchanged; stance active before and after Park returns"):format(groundingRevision))
 	end
+	if homeRevision then
+		gui.Parent = starterGui
+		marker.Position = marker.CFrame.Position
+		install(stagePath, false, homeRevision)
+		install("f11/stage/06_showcase_rig_and_camera_markers.luau", true, groundingRevision)
+		install(cameraPath, true, revision)
+		install("f11/stage/09_rig2_showcase_stance.luau", true, revision)
+		assert(modules.StageAndViewport.Source == oldStage and scripts.GridironShowcaseCamera.Source == plainLegacy)
+		rig = scenery.ShowcaseRig
+		assertPlanted("both patches rolled back")
+		install(p0Path)
+		assert(modules.StageAndViewport.Source == oldStage and scripts.GridironShowcaseCamera.Source == oldLegacy)
+		install(handoffPath)
+		assert(modules.StageAndViewport.Source == newStage and scripts.GridironShowcaseCamera.Source == newLegacy)
+		install(cameraPath, true, revision)
+		install(handoffPath)
+		local cameraOnly = scripts.GridironShowcaseCamera.Source
+		assert(modules.StageAndViewport.Source == newStage)
+		assert(cameraOnly:find("-- f17_bugfix:park_camera_yield", 1, true)
+			and not cameraOnly:find("-- f17_bugfix:p0_ground_rig", 1, true))
+		assertPlanted("P0-only rollback")
+		print(("Home (%s): actual StageAndViewport, ResponsiveAndHover and controller; rollback restores original camera sources and planted pose"):format(homeRevision))
+	end
 end
 
 verifyParkCamera()
-if process.args[1] then verifyParkCamera(process.args[1], process.args[2]) end
+if process.args[1] then verifyParkCamera(process.args[1], process.args[2], process.args[3]) end
+
+local function verifyDiagnostic()
+	local ticks, rays, lines = 0, 0, {}
+	local function readonly(class, fields, children, attrs)
+		fields = fields or {}
+		fields.FindFirstChild = function(_, name) return children and children[name] end
+		fields.FindFirstChildOfClass = fields.FindFirstChild
+		fields.IsA = function(_, candidate) return candidate == class end
+		fields.GetAttribute = function(_, name) return attrs and attrs[name] end
+		return table.freeze(fields)
+	end
+	local function part(x, y)
+		return readonly("BasePart", { Position = Vector3.new(x, y, 0), CFrame = CFrame.new(x, y, 0), Size = Vector3.one })
+	end
+	local turf = readonly("Folder")
+	local hum = readonly("Humanoid", { GetFullName = function() return "Workspace.Player.Humanoid" end })
+	local rig = readonly("Model", {}, {
+		HumanoidRootPart = part(0, 222.5), LeftFoot = part(-.5, 220.5), RightFoot = part(.5, 220.5),
+		LowerTorso = part(0, 222.5), UpperTorso = part(0, 223.5),
+	}, { Rig2Showcase = true })
+	local types = rbx.Enum.CameraType
+	local cameras = {
+		table.freeze({ CameraType = types.Scriptable, CFrame = CFrame.new(3000, 5, 0) }),
+		table.freeze({ CameraType = types.Custom, CFrame = CFrame.new(0, 3, 12), CameraSubject = hum }),
+	}
+	local courts = readonly("Folder", { GetDescendants = function() return { true, true } end })
+	local world = setmetatable({}, {
+		__index = function(_, key)
+			if key == "CurrentCamera" then return cameras[ticks >= 10 and ticks < 30 and 2 or 1] end
+			if key == "StreamingEnabled" then return true end
+			if key == "FindFirstChild" then
+				return function(_, name)
+					if name == "GridironShowcaseStage" then return readonly("Model", {}, { ShowcaseRig = rig, TurfField = turf }) end
+					if name == "Map" then return readonly("Folder", {}, { Park = readonly("Folder", {}, { Courts = courts }) }) end
+				end
+			end
+			if key == "Raycast" then
+				return function(_, _, _, params)
+					assert(params.FilterDescendantsInstances[1] == turf and params.RespectCanCollide)
+					rays += 1
+					return table.freeze({ Position = Vector3.new(0, 220, 0) })
+				end
+			end
+		end,
+		__newindex = function() error("diagnostic tried to write to Workspace") end,
+	})
+	local player = table.freeze({
+		Character = readonly("Model", {}, { Humanoid = hum, HumanoidRootPart = part(0, 3) }),
+		FindFirstChild = function(_, name)
+			if name == "PlayerScripts" then
+				return readonly("Folder", {}, { GridironRig2Stance = readonly("LocalScript", { Enabled = true }) })
+			end
+			assert(name == "PlayerGui")
+			local home = ticks < 10 or ticks >= 30
+			local ui = readonly("ScreenGui", { Enabled = true }, { Root = readonly("GuiObject", { Visible = home }) },
+				{ GridironHubOwnsCamera = home, GridironRig2Orbit = CFrame.identity })
+			return readonly("Folder", {}, { GridironUI = ui })
+		end,
+	})
+	local active = true
+	local function running() return active end
+	local services = {
+		RunService = table.freeze({ IsStudio = running, IsClient = running, IsRunning = running }),
+		Players = table.freeze({ LocalPlayer = player }),
+	}
+	local env = {
+		game = table.freeze({ GetService = function(_, name) return assert(services[name]) end }),
+		workspace = world, Vector3 = Vector3, Enum = rbx.Enum, RaycastParams = { new = function() return {} end },
+		task = { wait = function(seconds) assert(seconds == .25); ticks += 1 end },
+		print = function(line) table.insert(lines, line) end, warn = function(line) table.insert(lines, line) end,
+	}
+	local path = "f17_bugfix/diag_home_rig2_camera.client.luau"
+	local run = compile(fs.readFile(path), path, env)
+	run()
+	assert(ticks == 39 and rays == 120 and #lines == 41 and lines[41] == "[Gridiron diag] Done (40 samples).")
+	assert(lines[1]:find("Root.Visible=true", 1, true) and lines[1]:find("ownerHint=hub+rig2-orbit", 1, true))
+	assert(lines[11]:find("Root.Visible=false", 1, true) and lines[11]:find("ownerHint=gameplay", 1, true))
+	assert(lines[11]:find("subject=Workspace.Player.Humanoid HRP_distance=12.0000", 1, true))
+	assert(lines[31]:find("ownerHint=hub+rig2-orbit", 1, true)
+		and lines[31]:find("turfGap(root/L/R)=2.5000/0.0000/0.0000 stanceEnabled=true", 1, true)
+		and lines[31]:find("parkCourtsDescendants=2 streaming=true", 1, true))
+	active = false
+	run()
+	assert(ticks == 39 and rays == 120 and #lines == 42 and lines[42]:find("Studio Play client", 1, true))
+	print("Studio diagnostic: Home -> Park -> Home; 40 read-only samples, 39 waits, then exits; rejects non-client Play")
+end
+
+verifyDiagnostic()
