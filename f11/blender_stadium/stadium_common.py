@@ -6,6 +6,9 @@ NAME = "GridironStadium"
 OWNER = "GridironStadiumGenerator"
 STAGE_KEY = "GridironStage"
 ORIGIN = (0, 220, 4000)
+TOWER_XS = (-95, -57, -19, 19, 57, 95)
+TOWER_MAST_Y = 131
+TOWER_HEAD_YZ = (123, 47)
 COLORS = {
     "Concrete": ("303846", 0.87, 0.0), "Seat": ("35465D", 0.62, 0.12),
     "Steel": ("3B495E", 0.44, 0.66), "Canopy": ("243143", 0.51, 0.54),

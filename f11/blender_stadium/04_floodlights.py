@@ -30,17 +30,10 @@ def bank(name, center, aim, columns, rows, spacing, watts):
     api.spot(group, name + "_Beam", emitter, aim, watts, 54)
 
 
-for i, x in enumerate((-95, -57, -19, 19, 57, 95), 1):
+for i, x in enumerate(api.TOWER_XS, 1):
     name = f"Tower_{i:02d}"
-    for side in (-1, 1):
-        box(group, name + f"_Pylon_{side}", (x + 4.2 * side, 131, 45.6),
-            (0.85, 0.85, 8.5), "Steel")
-        api.bar(group, name + f"_Outrigger_{side}", (x + 4.2 * side, 131, 48.2),
-                (x + 4.2 * side, 123, 47), 0.65, 0.65, "Steel")
-    api.bar(group, name + "_Crossbrace", (x - 4.2, 131, 43), (x + 4.2, 131, 48.8),
-            0.42, 0.42, "Steel")
     # Keep the lamp face ahead of the canopy's field-facing edge (Y ~= 127).
-    bank(name, (x, 123, 47), (x * 0.55, 32, 1), 5, 3, (2.45, 1.48), 85000)
+    bank(name, (x, *api.TOWER_HEAD_YZ), (x * 0.55, 32, 1), 5, 3, (2.45, 1.48), 85000)
 
 for i, t in enumerate((-0.38, -0.23, -0.075, 0.075, 0.23, 0.38), 1):
     x = t * 288

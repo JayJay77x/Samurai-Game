@@ -5,8 +5,8 @@ import tempfile
 import bpy
 
 root = Path(__file__).resolve().parent
-stages = sorted(root.glob("0[1-6]_*.py"))
-assert len(stages) == 6
+stage_files = {int(path.name[:2]): path for path in root.glob("0[1-689]_*.py")}
+stages = [stage_files[index] for index in (1, 2, 3, 8, 9, 4, 5, 6)]
 export = root / "07_export_fbx.py"
 for path in sorted(root.glob("*.py")):
     raw = path.read_bytes()
@@ -27,14 +27,19 @@ scene = bpy.data.scenes["GridironStadium"]
 assert tuple(scene["RobloxOrigin"]) == (0, 220, 4000)
 before = {group.name: tuple(sorted(obj.name for obj in group.objects))
           for group in scene.collection.children}
-assert len(before) == 6 and all(before[f"Gridiron_{i:02d}"] for i in range(2, 7))
+assert len(before) == 8 and all(before[f"Gridiron_{i:02d}"] for i in (2, 3, 4, 5, 6, 8, 9))
+for i in range(1, 7):
+    assert f"Mast_{i:02d}_BraceA_0_0" in before["Gridiron_08"]
+    assert f"HeadFrame_{i:02d}_MountRail_0" in before["Gridiron_09"]
+    assert f"Tower_{i:02d}_Housing" in before["Gridiron_04"]
+assert not any("_Pylon_" in name or "_Outrigger_" in name for name in before["Gridiron_04"])
 field = scene.collection.children["Gridiron_05"]
 art = bpy.data.objects.new("ArtBot_Reserved", None)
 field.objects.link(art)
 shared = field.objects["OchreSleeve"]
 original.collection.objects.link(shared)
 try:
-    run(stages[4])
+    run(stage_files[5])
 except RuntimeError as error:
     assert "shared" in str(error)
 else:
@@ -81,5 +86,5 @@ with tempfile.TemporaryDirectory(prefix="Gridiron Stadium ") as folder:
     finally:
         bpy.context.window.scene = original
         bpy.data.scenes.remove(validation)
-print(f"Stadium check: six stages rerun, unrelated objects preserved, two FBX exports; "
+print(f"Stadium check: eight stages rerun, unrelated objects preserved, two FBX exports; "
       f"reimported {tri_count} triangles at expected scale")

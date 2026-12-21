@@ -20,12 +20,18 @@ objects or collections in existing scenes.
    | 01 | Separate scene and overview viewport |
    | 02 | Sideline wall, ribbon housing, lower seating tiers, stairs, rails and wings |
    | 03 | Concourse, upper seating, skybox, canopy and trusses |
-   | 04 | Floodlight tower arrays, warm rim lights and spotlights |
+   | 08 | Roof footings and six tapered steel lattice masts |
+   | 09 | Triangulated head cantilevers and three fixture mounting rails per mast |
+   | 04 | Individual floodlight lenses and spotlights on those frames, plus rim lights |
    | 05 | Mow stripes, painted lines/hashes/numbers, and yellow goalpost with ochre sleeve |
    | 06 | Overview camera and cool fill; use the viewport's View > Cameras > Active Camera |
 
 3. Save the .blend. To save a visible still, use **Render > Render Image**
-   after stage 06. Each stage can be rerun independently after setup; it
+   after stage 06. Follow the table, not numeric order: 08 and 09 are
+   construction stages; 07 is export only. To inspect the pole work, orbit
+   the roof after 08 and again after 09, before adding the lenses in 04.
+   On an older local stadium, rerun the updated 04 to remove its old
+   placeholder pylons. Each stage can be rerun independently after setup; it
    rebuilds only objects it owns in its numbered collection. Save manual
    geometry in a separate collection, not on generated objects. No midfield
    or end-zone logo artwork is included.
@@ -35,7 +41,11 @@ From PowerShell, to launch Blender with all construction stages instead:
 ```powershell
 $blender = 'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe'
 $scripts = (Resolve-Path '.\f11\blender_stadium').Path
-& $blender --python-exit-code 1 --python (Join-Path $scripts '01_scene_setup.py') --python (Join-Path $scripts '02_lower_bowl.py') --python (Join-Path $scripts '03_upper_deck_roof.py') --python (Join-Path $scripts '04_floodlights.py') --python (Join-Path $scripts '05_field_and_goalpost.py') --python (Join-Path $scripts '06_preview.py')
+$stages = '01_scene_setup.py', '02_lower_bowl.py', '03_upper_deck_roof.py',
+  '08_light_tower_masts.py', '09_light_tower_headframes.py', '04_floodlights.py',
+  '05_field_and_goalpost.py', '06_preview.py'
+$argsForBlender = foreach ($stage in $stages) { '--python'; Join-Path $scripts $stage }
+& $blender --python-exit-code 1 @argsForBlender
 ```
 
 ## Export separately

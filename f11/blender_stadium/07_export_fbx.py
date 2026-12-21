@@ -11,19 +11,20 @@ from collections import defaultdict
 import os
 
 MAX_TRIANGLES = 19000
+MESH_STAGES = {2, 3, 4, 5, 8, 9}
 
 
 def mesh_groups(scene):
     groups = defaultdict(list)
     for obj in sorted(scene.objects, key=lambda item: item.name):
         stage = obj.get(api.STAGE_KEY)
-        if obj.type != "MESH" or not obj.get(api.OWNER) or stage not in (2, 3, 4, 5):
+        if obj.type != "MESH" or not obj.get(api.OWNER) or stage not in MESH_STAGES:
             continue
         if len(obj.data.materials) != 1:
             raise RuntimeError(f"{obj.name}: generated mesh must have exactly one material.")
         groups[(stage, obj.data.materials[0].name)].append(obj)
-    if {stage for stage, _ in groups} != {2, 3, 4, 5}:
-        raise RuntimeError("Run construction stages 01-05 before exporting.")
+    if {stage for stage, _ in groups} != MESH_STAGES:
+        raise RuntimeError("Run construction stages 01-05 plus 08 and 09 before exporting.")
     return groups
 
 
