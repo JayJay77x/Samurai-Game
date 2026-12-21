@@ -67,8 +67,8 @@ with tempfile.TemporaryDirectory(prefix="Gridiron Stadium ") as folder:
         assert len(validation.objects) > 4
         bounds = [obj.matrix_world @ vertex.co for obj in validation.objects
                   if obj.type == "MESH" for vertex in obj.data.vertices]
-        assert 280 < max(v.x for v in bounds) - min(v.x for v in bounds) < 500
-        assert 180 < max(v.y for v in bounds) - min(v.y for v in bounds) < 300
+        assert 2.8 < max(v.x for v in bounds) - min(v.x for v in bounds) < 5
+        assert 1.8 < max(v.y for v in bounds) - min(v.y for v in bounds) < 3
         tri_count = 0
         for obj in validation.objects:
             assert obj.type == "MESH" and len(obj.data.materials) == 1

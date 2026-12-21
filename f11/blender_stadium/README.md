@@ -52,9 +52,11 @@ Meshes are packed by stage and material with world transforms baked,
 triangulated and limited to 19,000 triangles per mesh. The FBX excludes
 cameras, lamp objects and artwork; it includes mesh lamp lenses and
 material slots, not Blender procedural textures. Set up materials and
-live lighting as needed in Studio. One Blender unit represents one stud:
+live lighting as needed in Studio. One source Blender unit represents one stud:
 the model is stage-local with `Blender (x, y, z) = Roblox offset (x, -z, y)`.
-Import the FBX as one group, check that the turf is 280 studs wide, and
+The exporter cancels Blender's 100x FBX centimeter conversion so the raw
+exported geometry is already in studs. Import as one group with Studio's
+default **Studs** scene units and scale 1, check that the turf is 280 studs wide, and
 align its local origin to `Workspace.GridironShowcaseStage` at
 `(0, 220, 4000)` (or the place's configured stage origin). Do not
 replace the live TurfField or any Art Bot logo objects during review.

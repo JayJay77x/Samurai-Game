@@ -84,7 +84,7 @@ def export():
         result = bpy.ops.export_scene.fbx(
             filepath=str(output_file), check_existing=False, object_types={"MESH"},
             use_selection=False, bake_anim=False, axis_forward="-Z", axis_up="Y",
-            global_scale=1.0, apply_unit_scale=False, apply_scale_options="FBX_SCALE_NONE",
+            global_scale=0.01, apply_unit_scale=False, apply_scale_options="FBX_SCALE_NONE",
             mesh_smooth_type="FACE", path_mode="AUTO",
         )
         if result != {"FINISHED"}:
