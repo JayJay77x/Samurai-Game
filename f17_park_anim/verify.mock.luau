@@ -1,5 +1,6 @@
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
+local process = require("@lune/process")
 local rbx = require("@lune/roblox")
 
 local directory = "f17_park_anim/"
@@ -206,7 +207,13 @@ local function signal()
 	}
 end
 
-local function verifyParkCamera()
+local buttonClicks = {}
+rbx.implementProperty("TextButton", "MouseButton1Click", function(button)
+	if not buttonClicks[button] then buttonClicks[button] = signal() end
+	return buttonClicks[button]
+end)
+
+local function verifyParkCamera(revision)
 	local workspace = make("Workspace", "Workspace")
 	local starter = make("StarterPlayer", "StarterPlayer")
 	local scripts = make("StarterPlayerScripts", "StarterPlayerScripts", starter)
@@ -215,30 +222,81 @@ local function verifyParkCamera()
 	local root = make("Frame", "Root", gui)
 	local modules = make("Folder", "GridironUIModules", gui)
 	local playerGui = make("Folder", "PlayerGui")
+	local matchHud = make("ScreenGui", "GridironMatchHUD", playerGui)
+	local noOp = function() end
 	gui.Enabled, root.Visible = true, true
+	make("UIScale", "ResponsiveScale", root)
+	local header = make("Frame", "Header", root)
+	make("TextLabel", "PageTitle", header)
+	make("TextLabel", "PageSubtitle", header)
+	local profile = make("TextButton", "ProfileChip", make("Frame", "RightCluster", header))
+	make("TextLabel", "PlayerName", profile)
+	make("Frame", "NavBar", root)
+	make("TextButton", "BackBtn", make("Frame", "BottomBar", root))
+	make("Frame", "QueueBanner", root)
+	make("Frame", "ToastHost", gui)
+	local parkHud = make("Frame", "ParkHUD", gui)
+	local hubToggle = make("TextButton", "HubToggleBtn", parkHud)
+	make("TextLabel", "NameLabel", make("TextButton", "MyProfileCard", parkHud))
+	local views = make("Frame", "Views", root)
+	for _, name in { "Hub", "Creator", "Play", "Store", "Season", "Settings" } do
+		make("Frame", name .. "View", views)
+	end
+	local grid = make("Frame", "CardGrid", views.HubView)
+	for _, name in { "PlayNow", "MyPlayer", "Store", "SeasonPass" } do
+		make("TextButton", name .. "Card", grid)
+	end
+	local play = make("TextButton", "ActionBtn", grid.PlayNowCard)
+	make("TextButton", "SwitchBtn", make("Frame", "ActiveBuildCard", views.HubView))
+	make("ViewportFrame", "ProfileViewport", make("Frame", "CenterStage", make("Frame", "Body", views.CreatorView)))
+	local preview = make("Frame", "PreviewCard", views.StoreView)
+	make("ViewportFrame", "StoreViewport", preview)
+	make("TextButton", "RefreshRigBtn", preview)
+	for _, name in { "RemotesBridge", "BuildCardSync", "CreatorLogic", "StoreLogic", "RepAndModals", "MatchmakingLogic", "ResponsiveAndHover" } do
+		make("ModuleScript", name, modules)
+	end
 	local services = {
 		StarterPlayer = starter, StarterGui = starterGui, RunService = { IsRunning = function() return false end },
 	}
 	local env = {
 		workspace = workspace, Instance = Instance, Enum = rbx.Enum, CFrame = CFrame, Vector3 = Vector3,
+		Vector2 = rbx.Vector2, UDim2 = rbx.UDim2, Color3 = rbx.Color3, task = { spawn = noOp },
 		game = { PlaceId = 0, GetService = function(_, name) return assert(services[name], name) end },
 		warn = error,
 	}
-	local function install(path, checkSize)
-		local source = fs.readFile(path)
+	local function install(path, checkSize, ref)
+		local source
+		if ref then
+			local result = process.exec("git", { "show", ref .. ":" .. path })
+			assert(result.ok, result.stderr)
+			source = result.stdout
+		else
+			source = fs.readFile(path)
+		end
 		if checkSize then assert(#source < 8000) end
 		compile(source, path, env)()
 	end
 
 	install("f17_hub/07_stage_and_viewport.luau")
-	install("f11/stage/08_showcase_camera_client.luau")
+	install("f17_hub/08_hub_controller_patch.luau")
+	install("f11/stage/08_showcase_camera_client.luau", true, revision)
 	install("f17_bugfix/00_fix_floating_character_p0.luau")
 	local legacy, stage = scripts.GridironShowcaseCamera, modules.StageAndViewport
 	local oldLegacy, oldStage = legacy.Source, stage.Source
 	gui.Parent = playerGui
 	local scenery = make("Model", "GridironShowcaseStage", workspace)
 	local marker = make("Part", "Cam_Home", make("Folder", "CameraMarkers", scenery))
-	marker.CFrame = CFrame.new(0, 223, 4010)
+	local stand = make("Part", "RigStandPoint", scenery)
+	stand.Position = Vector3.new(0, 220, 4000)
+	marker.CFrame = CFrame.lookAt(stand.Position + Vector3.new(-3, 3, 10), stand.Position)
+	local rig
+	if revision then
+		rig = make("Model", "ShowcaseRig", scenery)
+		rig:SetAttribute("Rig2Showcase", true)
+		local rigRoot = make("Part", "HumanoidRootPart", rig)
+		rigRoot.Position = stand.Position + Vector3.new(0, 3, 0)
+		rigRoot.CFrame = CFrame.new(rigRoot.Position)
+	end
 	local char = make("Model", "PlayerCharacter", workspace)
 	local hum = make("Humanoid", "Humanoid", char)
 	local hrp = make("Part", "HumanoidRootPart", char)
@@ -250,8 +308,11 @@ local function verifyParkCamera()
 		local render = signal()
 		local input = { InputBegan = signal(), InputChanged = signal(), InputEnded = signal() }
 		local showcase = { SetMode = { Event = signal() }, RefreshRig = { Event = signal() } }
-		local player = { Character = char, CameraMaxZoomDistance = 128, CharacterAdded = signal() }
+		local player = { Character = char, CameraMaxZoomDistance = 128, CharacterAdded = signal(), DisplayName = "Player" }
 		function player:WaitForChild(name) return assert(name == "PlayerGui" and playerGui) end
+		function player:FindFirstChildOfClass(name) return name == "PlayerGui" and playerGui or nil end
+		function player:GetAttribute(name) return name == "HasGridironBuild" end
+		function player:GetAttributeChangedSignal() return signal() end
 		services.Players = { LocalPlayer = player }
 		services.RunService.RenderStepped = render
 		services.UserInputService, services.Lighting = input, {}
@@ -259,25 +320,57 @@ local function verifyParkCamera()
 			WaitForChild = function(_, name) return assert(name == "GridironShowcase" and showcase) end,
 			FindFirstChild = function() return nil end,
 		}
-		local camera = { ViewportSize = rbx.Vector2.new(1920, 1080), CFrame = CFrame.new(), CameraType = cameraTypes.Custom }
+		local camera = {
+			ViewportSize = rbx.Vector2.new(1920, 1080), CFrame = CFrame.new(), CameraType = cameraTypes.Custom,
+			GetPropertyChangedSignal = signal,
+		}
 		local runtime = table.clone(env)
+		local state = { plays = 0, grounds = 0 }
+		local dependencies = {
+			RemotesBridge = { playNow = function(mode) assert(mode == "Park"); state.plays += 1 end },
+			BuildCardSync = { apply = noOp, toast = noOp },
+			CreatorLogic = { mount = noOp }, StoreLogic = { mount = noOp }, RepAndModals = { mount = noOp },
+			MatchmakingLogic = { mount = noOp },
+			ResponsiveAndHover = {
+				fitViewport = noOp, bindCardHovers = noOp, groundRig = function() state.grounds += 1 end,
+			},
+		}
+		runtime.require = function(module) return assert(dependencies[module.Name], module.Name) end
 		runtime.workspace = {
 			CurrentCamera = camera, StreamingEnabled = false,
 			WaitForChild = function(_, name) return assert(workspace:FindFirstChild(name)) end,
 			FindFirstChild = function(_, name) return workspace:FindFirstChild(name) end,
 		}
+		runtime.script = stage
 		local controller = compile(stage.Source, stage.Name, runtime)()
+		controller.refreshAll, controller.refreshViewport, controller.bindDragOrbit = noOp, noOp, noOp
+		dependencies.StageAndViewport = controller
 		compile(legacy.Source, legacy.Name, runtime)()
-		root.Visible = true
-		controller.setShowcaseCamera(true)
+		local hubRuntime = table.clone(runtime)
+		hubRuntime.script = gui.GridironUIController
+		compile(hubRuntime.script.Source, hubRuntime.script.Name, hubRuntime)()
 		render.fire(1 / 60)
+		assert(root.Visible and not parkHud.Visible and not matchHud.Enabled)
 		assert(camera.CameraType == cameraTypes.Scriptable and (camera.CFrame.Position - hrp.Position).Magnitude > 2900)
-		return controller, camera, render, player
+		return camera, render, player, input, state
 	end
 
-	local controller, camera, render = start()
-	root.Visible = false
-	controller.setShowcaseCamera(false)
+	local function drag(input, render)
+		local types = rbx.Enum.UserInputType
+		input.InputBegan.fire({ UserInputType = types.MouseButton1, Position = Vector3.zero }, false)
+		input.InputChanged.fire({ UserInputType = types.MouseMovement, Position = Vector3.new(75, 0, 0) })
+		render.fire(.2)
+		input.InputEnded.fire({ UserInputType = types.MouseButton1 })
+	end
+
+	local camera, render, player, input, state = start()
+	if revision then
+		drag(input, render)
+		assert(camera.CFrame == marker.CFrame, "unpatched hub writer overwrites the planted orbit")
+		assert(state.grounds > 0, "unpatched hub repeatedly grounds the planted rig")
+	end
+	play.MouseButton1Click.fire()
+	assert(state.plays == 1 and gui.Enabled and not root.Visible and parkHud.Visible and matchHud.Enabled)
 	assert(camera.CameraType == cameraTypes.Custom and camera.CameraSubject == hum)
 	render.fire(1 / 60)
 	assert(camera.CameraType == cameraTypes.Scriptable and (camera.CFrame.Position - hrp.Position).Magnitude > 2900,
@@ -299,20 +392,34 @@ local function verifyParkCamera()
 		assert(cam.Focus.Position == hrp.Position + Vector3.new(0, 2, 0))
 	end
 
-	local player
-	controller, camera, render, player = start()
-	root.Visible = false
-	controller.setShowcaseCamera(false)
+	camera, render, player, input, state = start()
+	if revision then
+		local function assertOrbit(base)
+			local expected = CFrame.new(stand.Position) * CFrame.Angles(0, -75 * .011, 0)
+				* CFrame.new(stand.Position):ToObjectSpace(base)
+			assert((camera.CFrame.Position - expected.Position).Magnitude < 0.01,
+				("hub lost the planted orbit: %s vs %s"):format(tostring(camera.CFrame.Position), tostring(expected.Position)))
+			assert(state.grounds == 0, "hub must not reground the planted rig")
+		end
+		drag(input, render)
+		assertOrbit(marker.CFrame)
+		camera.ViewportSize = rbx.Vector2.new(1080, 1920)
+		render.fire(0)
+		local rigPos = rig.HumanoidRootPart.Position
+		assertOrbit(CFrame.lookAt(rigPos + Vector3.new(0, .7, -11.4), rigPos + Vector3.new(0, -1.25, 0)))
+		camera.ViewportSize = rbx.Vector2.new(1920, 1080)
+	end
+	play.MouseButton1Click.fire()
+	assert(state.plays == 1 and gui.Enabled and not root.Visible and parkHud.Visible and matchHud.Enabled)
 	render.fire(1 / 60)
 	assertGameplayCamera(camera)
 
-	root.Visible = true
-	controller.setShowcaseCamera(true)
+	hubToggle.MouseButton1Click.fire()
 	render.fire(1 / 60)
-	assert(camera.CameraType == cameraTypes.Scriptable)
-	root.Visible = false
+	assert(root.Visible and not parkHud.Visible and not matchHud.Enabled and camera.CameraType == cameraTypes.Scriptable)
 	player.Character = nil
-	controller.setShowcaseCamera(false)
+	play.MouseButton1Click.fire()
+	assert(state.plays == 2 and not root.Visible)
 	render.fire(1 / 60)
 	player.Character = char
 	hrp.Parent = nil
@@ -325,17 +432,16 @@ local function verifyParkCamera()
 	render.fire(1 / 60)
 	assert(camera.CFrame == manual)
 
-	root.Visible = true
-	controller.setShowcaseCamera(true)
+	input.InputBegan.fire({ KeyCode = rbx.Enum.KeyCode.M }, false)
 	player.Character = nil
-	root.Visible = false
-	controller.setShowcaseCamera(false)
-	root.Visible = true
-	controller.setShowcaseCamera(true)
+	play.MouseButton1Click.fire()
+	hubToggle.MouseButton1Click.fire()
 	player.Character = char
 	render.fire(1 / 60)
-	assert(camera.CameraType == cameraTypes.Scriptable)
-	print("Park camera: reproduced stale showcase ownership; verified grounded patch compatibility, release, delayed rig, and reopening")
+	assert(root.Visible and camera.CameraType == cameraTypes.Scriptable)
+	print(("Park camera (%s): real f17 hub controller; grounding patch, Home -> Park -> Home, delayed rig and reopen OK"):format(revision or "baseline"))
+	if revision then print("Rig 2: reproduced the hub/orbit overwrite; verified planted orbit in landscape and portrait") end
 end
 
 verifyParkCamera()
+if process.args[1] then verifyParkCamera(process.args[1]) end

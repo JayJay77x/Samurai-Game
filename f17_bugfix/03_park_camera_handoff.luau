@@ -54,6 +54,54 @@ local newRelease = [=[	if not active then
 		return
 	end]=]
 
+local function installHubOrbit(src)
+	if string.find(src, "-- f17_bugfix:rig2_hub_orbit", 1, true) then return src end
+	src = replace(src, "local rig = findStageRig(stage); if rig then rh().groundRig(stage, rig) end", [=[-- f17_bugfix:rig2_hub_orbit
+	local rig = findStageRig(stage)
+	local planted = rig and rig:GetAttribute("Rig2Showcase")
+	if rig and not planted then rh().groundRig(stage, rig) end
+	local orbit = planted and script.Parent.Parent:GetAttribute("GridironRig2Orbit")
+	local function withOrbit(base: CFrame): CFrame
+		if not orbit then return base end
+		return orbit * CFrame.new(orbit.Position):ToObjectSpace(base)
+	end]=])
+	src = src and replace(src, "return cp.CFrame end", "return withOrbit(cp.CFrame) end")
+	src = src and replace(src, "return CFrame.lookAt(pos + front", "return withOrbit(CFrame.lookAt(pos + front")
+	src = src and replace(src, "pos - cr * xs + V3(0, ly, 0))", "pos - cr * xs + V3(0, ly, 0)))")
+	return src and replace(src, "function M.setShowcaseCamera(active: boolean)", [=[function M.setShowcaseCamera(active: boolean)
+	script.Parent.Parent:SetAttribute("GridironHubOwnsCamera", active)]=])
+end
+
+local function installLegacyOrbit(src)
+	if string.find(src, "-- f17_bugfix:rig2_orbit_provider", 1, true) then return src end
+	src = replace(src, "\n\tcam.CameraType = Enum.CameraType.Scriptable", "")
+	return src and replace(src, [=[	local view = curCF
+	if planted then
+		orbitYaw += (homeYaw - yawOffset - orbitYaw) * alpha
+		local pivot = CFrame.new(basePos)
+		view = pivot * CFrame.Angles(0, orbitYaw, 0) * pivot:ToObjectSpace(curCF)
+	end
+	cam.CFrame = view
+	cam.FieldOfView = curFOV]=], [=[	-- f17_bugfix:rig2_orbit_provider
+	local view = curCF
+	local hubOwnsCamera = planted and gui and gui:GetAttribute("GridironHubOwnsCamera")
+	if planted then
+		orbitYaw += (homeYaw - yawOffset - orbitYaw) * alpha
+		local pivot = CFrame.new(basePos)
+		local orbit = pivot * CFrame.Angles(0, orbitYaw, 0)
+		if hubOwnsCamera then
+			gui:SetAttribute("GridironRig2Orbit", orbit)
+		else
+			view = orbit * pivot:ToObjectSpace(curCF)
+		end
+	end
+	if not hubOwnsCamera then
+		cam.CameraType = Enum.CameraType.Scriptable
+		cam.CFrame = view
+		cam.FieldOfView = curFOV
+	end]=])
+end
+
 local stageSrc = stage.Source
 if not string.find(stageSrc, "-- f17_bugfix:park_camera_release", 1, true) then
 	stageSrc = replace(stageSrc, oldRelease, newRelease)
@@ -78,6 +126,14 @@ if legacy and legacy:IsA("LocalScript") then
 			warn("[f17_bugfix 03] GridironShowcaseCamera render anchor not found; no scripts changed.")
 			return
 		end
+	end
+end
+
+if legacySrc and string.find(legacySrc, "local orbitYaw = 0", 1, true) then
+	stageSrc, legacySrc = installHubOrbit(stageSrc), installLegacyOrbit(legacySrc)
+	if not (stageSrc and legacySrc) then
+		warn("[f17_bugfix 03] Rig 2 orbit anchors not found; no scripts changed.")
+		return
 	end
 end
 
