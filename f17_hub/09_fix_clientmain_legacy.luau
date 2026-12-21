@@ -4,7 +4,8 @@
 -- and all 5 legacy loadScreen calls: MainMenu, MyPlayer, LockerRoom, Settings, PlayerCreator)
 -- without throwing "attempt to call a table value" and without touching gameplay input or match HUD.
 
-local ServerStorage = game:GetService("ServerStorage")
+if not game:GetService("RunService"):IsEdit() then return end
+
 local StarterPlayer = game:GetService("StarterPlayer")
 local sps = StarterPlayer:WaitForChild("StarterPlayerScripts")
 local clientFolder = sps:FindFirstChild("GridironClient")
@@ -19,7 +20,16 @@ if not (clientMain and clientMain:IsA("LuaSourceContainer")) then
 	return
 end
 
--- Restore clean original source from ServerStorage.GridironBackups if present so we never stack broken edits
+local live = clientMain.Source
+local oldStub = "local _f17ScreenStub = setmetatable({"
+local stubDeclaration = "local _f17ScreenStub\n_f17ScreenStub = setmetatable({"
+if live:find("-- [f17_hub_08_clientmain_patch]", 1, true) then
+	local first, last = live:find(oldStub, 1, true)
+	if first then clientMain.Source = live:sub(1, first - 1) .. stubDeclaration .. live:sub(last + 1) end
+	return
+end
+
+local ServerStorage = game:GetService("ServerStorage")
 local backups = ServerStorage:FindFirstChild("GridironBackups")
 local backupFolder = backups and backups:FindFirstChild("GridironClient_LegacyBackup")
 local backupMain = backupFolder and backupFolder:FindFirstChild("ClientMain")
@@ -31,7 +41,8 @@ src = string.gsub(src, "%-%-%s*%[Disabled%][^\n]*\n?", "")
 local stubHeader = [=[
 -- [f17_hub_08_clientmain_patch]
 local _f17Noop = function() end
-local _f17ScreenStub = setmetatable({
+local _f17ScreenStub
+_f17ScreenStub = setmetatable({
 	show = _f17Noop, hide = _f17Noop, open = _f17Noop, close = _f17Noop,
 	mount = _f17Noop, unmount = _f17Noop, destroy = _f17Noop, refresh = _f17Noop,
 	setVisible = _f17Noop, update = _f17Noop,
@@ -55,9 +66,6 @@ local function _f17DummyGui()
 	return g
 end
 ]=]
-
--- Remove previous f17_hub_08 header if re-running idempotently
-src = string.gsub(src, "%-%-%s*%[f17_hub_08_clientmain_patch%].-local function _f17DummyGui%(%).-end\n", "")
 
 -- 1. Neutralize UIUtil.createGui("GridironUI", ...) so legacy ClientMain never creates or overwrites GridironUI
 src = string.gsub(src, 'UIUtil%.createGui%(%s*["\']GridironUI["\'][^%)]*%)', "_f17DummyGui()")

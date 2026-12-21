@@ -41,7 +41,7 @@ end
 local ctrlCard = mk("Frame", setv, { Name = "ControlsCard", Size = UDim2.new(0.43, 0, 1, 0), Position = UDim2.new(0.57, 0, 0, 0), BackgroundColor3 = Color3.fromHex("#090E18"), BackgroundTransparency = 0.1 })
 corner(ctrlCard, 16); stroke(ctrlCard, "#2A354D", 1.3, 0.12)
 mk("TextLabel", ctrlCard, { Size = UDim2.new(1, -32, 0, 18), Position = UDim2.fromOffset(18, 16), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 11, TextColor3 = Color3.fromHex("#FACC15"), Text = "CONTROLS · KEYBOARD & CONTROLLER", TextXAlignment = Enum.TextXAlignment.Left })
-for idx, kb in ipairs({ { "M", "Toggle Main Hub" }, { "SHIFT / LT", "Sprint / Burst" }, { "SPACE / A", "Jump / Hurdle" }, { "E / X", "Interact / Got Next" }, { "LMB / RT", "Throw / Tackle" } }) do
+for idx, kb in ipairs({ { "M", "Toggle Main Hub" }, { "Q / LT", "Sprint / Burst" }, { "SPACE / A", "Jump / Hurdle" }, { "E / X", "Interact / Got Next" }, { "LMB / RT", "Throw / Tackle" } }) do
 	local kr = mk("Frame", ctrlCard, { Size = UDim2.new(1, -36, 0, 38), Position = UDim2.fromOffset(18, 46 + (idx - 1) * 46), BackgroundColor3 = Color3.fromHex("#111726"), BackgroundTransparency = 0.25 })
 	corner(kr, 10)
 	local chip = mk("TextLabel", kr, { Size = UDim2.fromOffset(92, 24), Position = UDim2.new(0, 10, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = Color3.fromHex("#1E293B"), Font = Enum.Font.GothamBlack, TextSize = 10, TextColor3 = Color3.fromHex("#FACC15"), Text = kb[1] }); corner(chip, 8)
