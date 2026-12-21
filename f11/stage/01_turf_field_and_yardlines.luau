@@ -1,6 +1,6 @@
 -- 01_turf_field_and_yardlines.luau
 -- Edit-mode chunk 1/6: Creates Workspace.GridironShowcaseStage, realistic mowed night
--- stadium turf field, crisp white yard lines, hash marks, midfield watermark,
+-- stadium turf field, crisp white yard lines, hash marks,
 -- RigStandPoint, and CameraMarkers folder.
 
 local RunService = game:GetService("RunService")
@@ -9,20 +9,21 @@ if (game.PlaceId ~= 113912396823399 and game.PlaceId ~= 0) or RunService:IsRunni
 	return
 end
 
-local ORIGIN = Vector3.new(0, 220, 4000)
-
-local old = workspace:FindFirstChild("GridironShowcaseStage")
-if old then
-	old:Destroy()
+local stage = workspace:FindFirstChild("GridironShowcaseStage")
+if not stage then
+	stage = Instance.new("Model")
+	stage.Name = "GridironShowcaseStage"
+	stage:SetAttribute("BackdropVersion", "2.0-NightStadium")
+	stage.Parent = workspace
 end
-
-local stage = Instance.new("Model")
-stage.Name = "GridironShowcaseStage"
-stage:SetAttribute("OriginX", ORIGIN.X)
-stage:SetAttribute("OriginY", ORIGIN.Y)
-stage:SetAttribute("OriginZ", ORIGIN.Z)
-stage:SetAttribute("BackdropVersion", "2.0-NightStadium")
-stage.Parent = workspace
+assert(stage:IsA("Model") or stage:IsA("Folder"), "Unexpected GridironShowcaseStage type")
+local function originAxis(name, default)
+	local value = stage:GetAttribute(name)
+	if value ~= nil then return value end
+	stage:SetAttribute(name, default)
+	return default
+end
+local ORIGIN = Vector3.new(originAxis("OriginX", 0), originAxis("OriginY", 220), originAxis("OriginZ", 4000))
 
 local function makePart(props)
 	local p = Instance.new("Part")
@@ -45,7 +46,7 @@ local function makePart(props)
 end
 
 -- Root anchor & rig stand point
-local anchor = makePart({
+local anchor = stage:FindFirstChild("StageAnchor") or makePart({
 	Name = "StageAnchor",
 	Size = Vector3.new(2, 0.2, 2),
 	CFrame = CFrame.new(ORIGIN - Vector3.new(0, 0.6, 0)),
@@ -54,21 +55,32 @@ local anchor = makePart({
 	CastShadow = false,
 	Parent = stage,
 })
-stage.PrimaryPart = anchor
+if stage:IsA("Model") and not stage.PrimaryPart and anchor:IsA("BasePart") then
+	stage.PrimaryPart = anchor
+end
 
-local standPoint = makePart({
-	Name = "RigStandPoint",
-	Size = Vector3.new(3, 0.1, 3),
-	CFrame = CFrame.new(ORIGIN) * CFrame.Angles(0, math.rad(-8), 0),
-	Transparency = 1,
-	CanCollide = false,
-	CastShadow = false,
-	Parent = stage,
-})
+if not stage:FindFirstChild("RigStandPoint") then
+	makePart({
+		Name = "RigStandPoint",
+		Size = Vector3.new(3, 0.1, 3),
+		CFrame = CFrame.new(ORIGIN) * CFrame.Angles(0, math.rad(-8), 0),
+		Transparency = 1,
+		CanCollide = false,
+		CastShadow = false,
+		Parent = stage,
+	})
+end
 
-local camMarkers = Instance.new("Folder")
-camMarkers.Name = "CameraMarkers"
-camMarkers.Parent = stage
+if not stage:FindFirstChild("CameraMarkers") then
+	local camMarkers = Instance.new("Folder")
+	camMarkers.Name = "CameraMarkers"
+	camMarkers.Parent = stage
+end
+
+if stage:FindFirstChild("TurfField") then
+	print("[GridironBackdrop][01] Preserved existing TurfField.")
+	return
+end
 
 local turfFolder = Instance.new("Folder")
 turfFolder.Name = "TurfField"
