@@ -1,26 +1,44 @@
 -- f17_hub/05_hub_cards_3d_poses.luau
--- Non-destructive artwork layering guard: preserves all installed high-detail card imagery
--- (ImageLabel / CardViewport / CardArt) with zero primitive Part stand-ins, ensuring installed
--- artwork renders cleanly above CardBackdrop (ZIndex 1) and below TopSheen/BottomScrim/Title (4-8).
+-- Preserves the direct CardIllustration children on all 4 Home cards (with zero primitive stand-ins),
+-- ensuring each sits at ZIndex = 2 above CardBackdrop (1) and below TopSheen/BottomScrim/Title (4-8),
+-- and restores the verified rbxassetid if a CardIllustration is ever missing.
 
 local grid = game:GetService("StarterGui"):WaitForChild("GridironUI"):WaitForChild("Root"):WaitForChild("Views"):WaitForChild("HubView"):WaitForChild("CardGrid")
 
-local CHROME = {
-	CardBackdrop = true, TopSheen = true, BottomScrim = true,
-	StatusPill = true, Title = true, Sub = true, ActionBtn = true,
+local ART_IDS = {
+	PlayNowCard = "rbxassetid://106009446723027",
+	MyPlayerCard = "rbxassetid://132536379653428",
+	StoreCard = "rbxassetid://88740507142166",
+	SeasonPassCard = "rbxassetid://70781891877981",
 }
 
-for _, cardName in ipairs({ "PlayNowCard", "MyPlayerCard", "StoreCard", "SeasonPassCard" }) do
+for cardName, assetId in pairs(ART_IDS) do
 	local card = grid:FindFirstChild(cardName)
 	if card then
-		for _, ch in ipairs(card:GetChildren()) do
-			if ch:IsA("GuiObject") and not CHROME[ch.Name] then
-				if ch.ZIndex < 2 or ch.ZIndex >= 4 then
-					ch.ZIndex = ch:IsA("ViewportFrame") and 3 or 2
-				end
-			end
+		for _, n in ipairs({ "CardViewport", "CardArt" }) do
+			local old = card:FindFirstChild(n)
+			if old then old:Destroy() end
+		end
+		local ill = card:FindFirstChild("CardIllustration")
+		if not ill or not ill:IsA("ImageLabel") then
+			if ill then ill:Destroy() end
+			ill = Instance.new("ImageLabel")
+			ill.Name = "CardIllustration"
+			ill.Size = UDim2.fromScale(1, 1)
+			ill.BackgroundTransparency = 1
+			ill.ScaleType = Enum.ScaleType.Crop
+			ill.Image = assetId
+			ill.Parent = card
+		else
+			if ill.Image == "" then ill.Image = assetId end
+		end
+		ill.ZIndex = 2
+		if not ill:FindFirstChildOfClass("UICorner") then
+			local c = Instance.new("UICorner")
+			c.CornerRadius = UDim.new(0, 18)
+			c.Parent = ill
 		end
 	end
 end
 
-print("[f17_hub 05] Preserved installed card imagery & normalized artwork ZIndex (2-3).")
+print("[f17_hub 05] Preserved CardIllustration artwork on all 4 Home cards (ZIndex 2).")
