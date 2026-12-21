@@ -25,7 +25,7 @@ objects or collections in existing scenes.
    | 08 | Roof footings and six tapered steel lattice masts |
    | 09 | Triangulated head cantilevers and three fixture mounting rails per mast |
    | 04 | Individual floodlight lenses and spotlights on those frames, plus rim lights |
-   | 05 | Mow stripes and yellow goalpost with ochre sleeve |
+   | 05 | Mow stripes and two mirrored instances of the padded goalpost master |
    | 10 | Blade-tip chalk on the lines, sideline borders, hashes and numbers |
    | 06 | Overview camera and cool fill; use the viewport's View > Cameras > Active Camera |
 
@@ -53,6 +53,28 @@ $stages = '01_scene_setup.py', '02_lower_bowl.py', '03_upper_deck_roof.py',
 $argsForBlender = foreach ($stage in $stages) { '--python'; Join-Path $scripts $stage }
 & $blender --python-exit-code 1 @argsForBlender
 ```
+
+## Goalpost inspection window (no export)
+
+In a local Blender 5.2 instance, open these files from the extracted source
+folder in the original window's Text Editor. Run each and inspect the
+second window between steps. No stadium steps are required.
+
+1. `GP_01_base_and_pad.py` opens the separate **GridironGoalpost** window
+   and adds the mast foot, rolled pad shoulder, piping, and stitch details.
+2. `GP_02_neck_and_crossbar.py` adds the curved neck, crossbar, and sockets.
+3. `GP_03_uprights_and_ribbons.py` adds capped uprights and curved wind ribbons.
+4. `GP_04_screenshot_framing.py` adds neutral flooring, soft area lights and
+   four cameras. The second window starts on **GP_ThreeQuarter**. To switch,
+   select `GP_Front`, `GP_PadCloseup`, or `GP_GooseneckSide` in the Outliner
+   and use **View > Cameras > Set Active Object as Camera** in the viewport.
+   Use Rendered viewport shading to see the light rig, Material Preview
+   to inspect materials, and the OS screenshot tool to capture the viewport.
+
+The original window stays on its scene. Rerunning a step reuses the
+inspection window and replaces only that step's generated objects.
+The stadium and inspection stages both use `goalpost_master.py`.
+None of the inspection scripts render, save, or export.
 
 ## Export separately
 

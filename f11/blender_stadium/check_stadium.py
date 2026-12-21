@@ -42,7 +42,7 @@ assert not any("_Pylon_" in name or "_Outrigger_" in name for name in before["Gr
 field = scene.collection.children["Gridiron_05"]
 art = bpy.data.objects.new("ArtBot_Reserved", None)
 field.objects.link(art)
-shared = field.objects["OchreSleeve"]
+shared = field.objects["FarGoal_OchreSleeve"]
 original.collection.objects.link(shared)
 try:
     run(stage_files[5])
@@ -60,7 +60,15 @@ assert before == after and field.objects.get(art.name) == art
 assert tuple(original.objects) == original_objects
 assert bpy.context.window.scene == original
 assert not any("logo" in obj.name.lower() for obj in scene.objects)
-assert tuple(round(v, 2) for v in field.objects["OchreSleeve"].location) == (18, 67.2, 3.4)
+assert tuple(round(v, 2) for v in field.objects["FarGoal_Crossbar"].location) == (18, 64, 10.21)
+assert tuple(round(v, 2) for v in field.objects["NearGoal_Crossbar"].location) == (-18, -16, 10.2)
+def post_meshes(prefix):
+    return {obj.name.removeprefix(prefix): len(obj.data.polygons)
+            for obj in field.objects if obj.name.startswith(prefix)}
+
+
+assert post_meshes("FarGoal_") == post_meshes("NearGoal_")
+assert "RolledGooseneck" in post_meshes("FarGoal_")
 assert tuple(round(v, 2) for v in field.objects["TurfBand_01"].location) == (0, -22.75, -0.5)
 
 with tempfile.TemporaryDirectory(prefix="Gridiron Stadium ") as folder:

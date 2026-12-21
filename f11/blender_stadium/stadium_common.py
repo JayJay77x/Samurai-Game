@@ -34,9 +34,9 @@ def scene(create=False):
     return result
 
 
-def stage(number):
-    target = scene()
-    name = f"Gridiron_{number:02d}"
+def stage(number, target=None):
+    target = scene() if target is None else target
+    name = f"Gridiron_{number:02d}" if target.name == NAME else f"{target.name}_{number:02d}"
     group = bpy.data.collections.get(name)
     if group is None:
         group = bpy.data.collections.new(name)
