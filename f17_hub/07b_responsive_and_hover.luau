@@ -52,7 +52,7 @@ function M.fitViewport(root: Frame, sc: UIScale, hdr: Frame, hDiv: Frame?, nav: 
 	local bot = root:FindFirstChild("BottomBar")
 	if bot and bot:IsA("Frame") then
 		bot.Position = U2(0, pad, 1, mob and -12 or -16); bot.Size = U2(1, -pad * 2, 0, mob and 36 or 40)
-		local bCfg = { UpdateLogsBtn = { 120, 0, 126, 0 }, DailyRewardsBtn = { 124, 126, 132, 136 }, CodesBtn = { 92, 256, 98, 278 } }
+		local bCfg = { UpdateLogsBtn = { 116, 0, 126, 0 }, DailyRewardsBtn = { 118, 122, 132, 136 }, CodesBtn = { 86, 246, 98, 278 } }
 		for nm, cf in pairs(bCfg) do
 			local b = bot:FindFirstChild(nm)
 			if b and b:IsA("TextButton") then
@@ -61,7 +61,7 @@ function M.fitViewport(root: Frame, sc: UIScale, hdr: Frame, hDiv: Frame?, nav: 
 			end
 		end
 		local bk = bot:FindFirstChild("BackBtn")
-		if bk and bk:IsA("TextButton") then bk.Size = UO(mob and 96 or 118, mob and 34 or 36) end
+		if bk and bk:IsA("TextButton") then bk.Size = UO(mob and 96 or 100, mob and 34 or 36) end
 	end
 
 	views.Position = UO(pad, sy + (mob and 100 or 118)); views.Size = U2(1, -pad * 2, 1, -(sy + (mob and 156 or 178))); views.ClipsDescendants = false
@@ -95,8 +95,8 @@ function M.bindCardHovers(grid: Frame)
 				local acc = c:GetAttribute("AccentHex")
 				local hc = (c:GetAttribute("IsPrimary") == true or type(acc) ~= "string") and Color3.fromHex("#FFFFFF") or Color3.fromHex(acc)
 				c.MouseEnter:Connect(function()
-					TS:Create(st, ti, { Color = hc, Thickness = 2.3, Transparency = 0 }):Play()
-					if hs and hs:IsA("UIScale") then TS:Create(hs, ti, { Scale = 1.022 }):Play() end
+					TS:Create(st, ti, { Color = hc, Thickness = 2.2, Transparency = 0 }):Play()
+					if hs and hs:IsA("UIScale") then TS:Create(hs, ti, { Scale = 1.018 }):Play() end
 				end)
 				c.MouseLeave:Connect(function()
 					TS:Create(st, ti, { Color = bc, Thickness = bt, Transparency = btr }):Play()

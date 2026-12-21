@@ -19,10 +19,10 @@ mk("UIPadding", grid, { PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0,
 mk("UIGridLayout", grid, { Name = "GridLayout", CellSize = U2(0.5, -9, 0.5, -9), CellPadding = UO(18, 18), SortOrder = Enum.SortOrder.LayoutOrder })
 
 local cards = {
-	{ "PlayNowCard", "#22C55E", "LIVE · PLAY NOW", "PLAY NOW", "Park 2v2, Quick Match & Ranked.", "#2563EB", "#134E4A", "#071C19", "#FFFFFF", 2.0, 0.04, "PLAY" },
-	{ "MyPlayerCard", "#FACC15", "BUILD CREATOR", "MYPLAYER", "Make a build or switch builds.", "#925712", "#45270B", "#140D07", "#FDE68A", 1.15, 0.78, nil },
-	{ "StoreCard", "#F43F5E", "NEW TODAY", "STORE", "GD jerseys, cleats & free drops.", "#881337", "#4C1D2D", "#160A11", "#FDA4AF", 1.15, 0.78, nil },
-	{ "SeasonPassCard", "#3B82F6", "TIER 1 / 50", "SEASON PASS", "Earn REP and unlock tier gear.", "#1D4ED8", "#172554", "#080E21", "#93C5FD", 1.15, 0.78, nil },
+	{ "PlayNowCard", "#22C55E", "LIVE · PLAY NOW", "PLAY NOW", "Park 2v2, Quick Match & Ranked.", "#14532D", "#0F291E", "#070A10", "#FFFFFF", 2.0, 0.04, "PLAY" },
+	{ "MyPlayerCard", "#FACC15", "BUILD CREATOR", "MYPLAYER", "Make a build or switch builds.", "#713F12", "#2D1C0B", "#0B0F17", "#334155", 1.15, 0.25, nil },
+	{ "StoreCard", "#FACC15", "NEW TODAY", "STORE", "GD jerseys, cleats & free drops.", "#3F1D2B", "#1F131B", "#0B0F17", "#334155", 1.15, 0.25, nil },
+	{ "SeasonPassCard", "#22C55E", "TIER 1 / 50", "SEASON PASS", "Earn REP and unlock tier gear.", "#172554", "#111A30", "#0B0F17", "#334155", 1.15, 0.25, nil },
 }
 
 for idx, c in ipairs(cards) do
@@ -82,7 +82,7 @@ for idx, c in ipairs(cards) do
 	mk("TextLabel", card, {
 		Name = "Sub", Size = U2(1, hasCta and -94 or -28, 0, 30), Position = U2(0, 14, 1, -37),
 		BackgroundTransparency = 1, Font = Enum.Font.GothamMedium, TextSize = 11, TextWrapped = true,
-		Text = c[5], TextColor3 = C3("#CBD5E1"),
+		Text = c[5], TextColor3 = C3("#94A3B8"),
 		TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 7,
 	})
 

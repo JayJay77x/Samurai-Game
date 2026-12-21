@@ -30,7 +30,7 @@ mk("UIGradient", crest, { Rotation = 135, Color = ColorSequence.new(Color3.fromH
 mk("TextLabel", crest, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 16, RichText = true, Text = "<i>GD</i>", TextColor3 = Color3.fromHex("#090D16") })
 
 mk("TextLabel", brand, { Name = "Wordmark", Size = UDim2.fromOffset(146, 26), Position = UDim2.fromOffset(48, 4), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 23, RichText = true, Text = "<i>GRIDIRON</i>", TextColor3 = Color3.fromHex("#FFFFFF"), TextXAlignment = Enum.TextXAlignment.Left })
-mk("TextLabel", brand, { Name = "SubBrand", Size = UDim2.fromOffset(146, 14), Position = UDim2.fromOffset(49, 30), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 9, TextColor3 = Color3.fromHex("#FACC15"), Text = "SEASON 01 · NIGHT PARK", TextXAlignment = Enum.TextXAlignment.Left })
+mk("TextLabel", brand, { Name = "SubBrand", Size = UDim2.fromOffset(146, 14), Position = UDim2.fromOffset(49, 30), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 9, TextColor3 = Color3.fromHex("#FACC15"), Text = "FOOTBALL · SEASON 01", TextXAlignment = Enum.TextXAlignment.Left })
 
 mk("Frame", hdr, { Name = "BrandDivider", Size = UDim2.fromOffset(1, 36), Position = UDim2.fromOffset(202, 10), BackgroundColor3 = Color3.fromHex("#334155"), BackgroundTransparency = 0.25, BorderSizePixel = 0 })
 
@@ -48,7 +48,7 @@ local function statPill(name: string, badgeHex: string, sym: string, val: string
 end
 
 statPill("CoinsPill", "#FACC15", "C", "1,750", 1, 86)
-statPill("RepPill", "#A855F7", "R", "0", 2, 54)
+statPill("RepPill", "#22C55E", "R", "0", 2, 54)
 
 local chip = mk("TextButton", rc, { Name = "ProfileChip", Size = UDim2.fromOffset(148, 44), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, LayoutOrder = 3 })
 mk("TextLabel", chip, { Name = "PlayerName", Size = UDim2.new(1, -50, 0, 17), Position = UDim2.fromOffset(0, 6), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 13, TextColor3 = Color3.fromHex("#FFFFFF"), Text = "PLAYER", TextXAlignment = Enum.TextXAlignment.Right, TextTruncate = Enum.TextTruncate.AtEnd })

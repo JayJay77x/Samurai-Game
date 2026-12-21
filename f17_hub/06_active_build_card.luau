@@ -21,10 +21,10 @@ end
 local oldAc = hub:FindFirstChild("ActiveBuildCard")
 if oldAc then oldAc:Destroy() end
 
-local ac = mk("Frame", hub, { Name = "ActiveBuildCard", Size = UDim2.new(0.41, 0, 0, 90), Position = UDim2.new(1, 0, 1, 0), AnchorPoint = Vector2.new(1, 1), BackgroundColor3 = Color3.fromHex("#090E18"), BackgroundTransparency = 0.08 })
-corner(ac, 18); stroke(ac, "#334155", 1.3, 0.1)
+local ac = mk("Frame", hub, { Name = "ActiveBuildCard", Size = UDim2.new(0.41, 0, 0, 90), Position = UDim2.new(1, 0, 1, 0), AnchorPoint = Vector2.new(1, 1), BackgroundColor3 = Color3.fromHex("#0B0F17"), BackgroundTransparency = 0.08 })
+corner(ac, 18); stroke(ac, "#334155", 1.25, 0.15)
 
-local ring = mk("Frame", ac, { Name = "OVRCircle", Size = UDim2.fromOffset(58, 58), Position = UDim2.new(0, 16, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = Color3.fromHex("#1E293B") })
+local ring = mk("Frame", ac, { Name = "OVRCircle", Size = UDim2.fromOffset(58, 58), Position = UDim2.new(0, 16, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = Color3.fromHex("#182030") })
 corner(ring, 29); stroke(ring, "#FACC15", 1.5, 0.15)
 mk("TextLabel", ring, { Name = "OVRNum", Size = UDim2.new(1, 0, 0, 28), Position = UDim2.fromOffset(0, 9), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 22, TextColor3 = Color3.fromHex("#FACC15"), Text = "--" })
 mk("TextLabel", ring, { Name = "OVRSub", Size = UDim2.new(1, 0, 0, 12), Position = UDim2.fromOffset(0, 38), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 9, TextColor3 = Color3.fromHex("#94A3B8"), Text = "OVR" })
@@ -33,8 +33,8 @@ mk("TextLabel", ac, { Name = "SlotTag", Size = UDim2.new(1, -182, 0, 14), Positi
 mk("TextLabel", ac, { Name = "BuildTitle", Size = UDim2.new(1, -182, 0, 24), Position = UDim2.fromOffset(88, 32), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 18, RichText = true, Text = "<i>CREATE YOUR BUILD</i>", TextColor3 = Color3.fromHex("#FFFFFF"), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd })
 mk("TextLabel", ac, { Name = "BuildMeta", Size = UDim2.new(1, -182, 0, 16), Position = UDim2.fromOffset(88, 58), BackgroundTransparency = 1, Font = Enum.Font.GothamMedium, TextSize = 11, TextColor3 = Color3.fromHex("#94A3B8"), Text = "Open MYPLAYER to create & save your player.", TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd })
 
-local sw = mk("TextButton", ac, { Name = "SwitchBtn", Size = UDim2.fromOffset(84, 36), Position = UDim2.new(1, -16, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), BackgroundColor3 = Color3.fromHex("#FACC15"), Font = Enum.Font.GothamBlack, TextSize = 12, TextColor3 = Color3.fromHex("#090D16"), Text = "Create", AutoButtonColor = false })
-corner(sw, 18); stroke(sw, "#FEF08A", 1.1, 0.15)
+local sw = mk("TextButton", ac, { Name = "SwitchBtn", Size = UDim2.fromOffset(84, 36), Position = UDim2.new(1, -16, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), BackgroundColor3 = Color3.fromHex("#22C55E"), Font = Enum.Font.GothamBlack, TextSize = 12, TextColor3 = Color3.fromHex("#052E16"), Text = "Create", AutoButtonColor = false })
+corner(sw, 18); stroke(sw, "#4ADE80", 1.1, 0.25)
 
 local oldSync = mods:FindFirstChild("BuildCardSync")
 if oldSync then oldSync:Destroy() end
@@ -52,13 +52,13 @@ function M.apply(ac: Frame, plr: Player, cur: any?)
 	local sw = ac:WaitForChild("SwitchBtn") :: TextButton
 
 	if plr:GetAttribute("HasGridironBuild") ~= true then
-		ring.BackgroundColor3 = Color3.fromHex("#1E293B")
+		ring.BackgroundColor3 = Color3.fromHex("#182030")
 		oNum.TextColor3 = Color3.fromHex("#FACC15"); oNum.Text = "--"
 		if oSub then oSub.TextColor3 = Color3.fromHex("#94A3B8") end
 		if sTag then sTag.Text = (plr:GetAttribute("ProfileLoaded") == true) and "NEW PLAYER · NO BUILD" or "LOADING PROFILE..." end
 		bTit.Text = "<i>CREATE YOUR BUILD</i>"
 		bMet.Text = "Open MYPLAYER to create & save your player."
-		sw.Text = "Create"; sw.BackgroundColor3 = Color3.fromHex("#FACC15"); sw.TextColor3 = Color3.fromHex("#090D16")
+		sw.Text = "Create"; sw.BackgroundColor3 = Color3.fromHex("#22C55E"); sw.TextColor3 = Color3.fromHex("#052E16")
 		return
 	end
 

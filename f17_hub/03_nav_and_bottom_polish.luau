@@ -39,11 +39,11 @@ for i, t in ipairs(tabs) do
 	local on = (i == 1)
 	local b = mk("TextButton", nav, {
 		Name = "Tab_" .. t[1], Size = UDim2.fromOffset(t[3], 34),
-		BackgroundColor3 = Color3.fromHex(on and "#FFFFFF" or "#0E1420"), BackgroundTransparency = on and 0 or 0.14,
-		Font = Enum.Font.GothamBlack, TextSize = 11, TextColor3 = Color3.fromHex(on and "#090D16" or "#CBD5E1"),
+		BackgroundColor3 = Color3.fromHex(on and "#FFFFFF" or "#121824"), BackgroundTransparency = on and 0 or 0.14,
+		Font = Enum.Font.GothamBlack, TextSize = 11, TextColor3 = Color3.fromHex(on and "#090D16" or "#E2E8F0"),
 		Text = t[2], AutoButtonColor = false, LayoutOrder = i,
 	})
-	corner(b, 17); stroke(b, on and "#FFFFFF" or "#29354B", 1.1, on and 0 or 0.18)
+	corner(b, 17); stroke(b, on and "#FFFFFF" or "#263145", 1.1, on and 0 or 0.18)
 end
 
 local views = root:FindFirstChild("Views") or mk("Frame", root, { Name = "Views", BackgroundTransparency = 1 })
@@ -59,7 +59,7 @@ local bot = mk("Frame", root, { Name = "BottomBar", Size = UDim2.new(1, -64, 0, 
 local function botPill(name: string, label: string, bgHex: string, fgHex: string, bdHex: string, w: number, x: number, dotHex: string?)
 	local b = mk("TextButton", bot, {
 		Name = name, Size = UDim2.fromOffset(w, 36), Position = UDim2.new(0, x, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
-		BackgroundColor3 = Color3.fromHex(bgHex), BackgroundTransparency = (bgHex == "#0E1420") and 0.12 or 0,
+		BackgroundColor3 = Color3.fromHex(bgHex), BackgroundTransparency = (bgHex == "#121824") and 0.12 or 0,
 		Font = Enum.Font.GothamBold, TextSize = 12, TextColor3 = Color3.fromHex(fgHex), Text = label, AutoButtonColor = false,
 	})
 	corner(b, 18); stroke(b, bdHex, 1.2, 0.15)
@@ -69,9 +69,9 @@ local function botPill(name: string, label: string, bgHex: string, fgHex: string
 	end
 end
 
-botPill("UpdateLogsBtn", "   Update Logs", "#0E1420", "#E2E8F0", "#2C3950", 116, 0, "#3B82F6")
+botPill("UpdateLogsBtn", "   Update Logs", "#121824", "#E2E8F0", "#263145", 116, 0, "#22C55E")
 botPill("DailyRewardsBtn", "Daily Rewards", "#FACC15", "#090D16", "#FEF08A", 118, 122, nil)
-botPill("CodesBtn", "   Codes", "#0E1420", "#FACC15", "#FACC15", 86, 246, "#FACC15")
+botPill("CodesBtn", "   Codes", "#121824", "#FACC15", "#FACC15", 86, 246, "#FACC15")
 
 local backBtn = mk("TextButton", bot, {
 	Name = "BackBtn", Size = UDim2.fromOffset(100, 36), Position = UDim2.new(1, 0, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5),
