@@ -35,7 +35,7 @@ if stage then
 	local turfTopY = getTurfTopY(stage)
 	local sp = stage:FindFirstChild("RigStandPoint", true)
 	local rig = stage:FindFirstChild("ShowcaseRig", true)
-	if rig and rig:IsA("Model") then
+	if rig and rig:IsA("Model") and not (rig:GetAttribute("Rig2Showcase") and typeof(rig:GetAttribute("GroundedTurfY")) == "number") then
 		local piv = rig:GetPivot()
 		local sx = (sp and sp:IsA("BasePart")) and sp.Position.X or piv.Position.X
 		local sz = (sp and sp:IsA("BasePart")) and sp.Position.Z or piv.Position.Z

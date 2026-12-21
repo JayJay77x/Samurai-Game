@@ -213,7 +213,7 @@ rbx.implementProperty("TextButton", "MouseButton1Click", function(button)
 	return buttonClicks[button]
 end)
 
-local function verifyParkCamera(revision)
+local function verifyParkCamera(revision, groundingRevision)
 	local workspace = make("Workspace", "Workspace")
 	local starter = make("StarterPlayer", "StarterPlayer")
 	local scripts = make("StarterPlayerScripts", "StarterPlayerScripts", starter)
@@ -256,12 +256,14 @@ local function verifyParkCamera(revision)
 		make("ModuleScript", name, modules)
 	end
 	local services = {
-		StarterPlayer = starter, StarterGui = starterGui, RunService = { IsRunning = function() return false end },
+		StarterPlayer = starter, StarterGui = starterGui, ServerStorage = make("ServerStorage", "ServerStorage"),
+		RunService = { IsRunning = function() return false end, IsStudio = function() return true end },
 	}
 	local env = {
 		workspace = workspace, Instance = Instance, Enum = rbx.Enum, CFrame = CFrame, Vector3 = Vector3,
 		Vector2 = rbx.Vector2, UDim2 = rbx.UDim2, Color3 = rbx.Color3, task = { spawn = noOp },
-		game = { PlaceId = 0, GetService = function(_, name) return assert(services[name], name) end },
+		RaycastParams = { new = function() return {} end },
+		game = { PlaceId = 113912396823399, GetService = function(_, name) return assert(services[name], name) end },
 		warn = error,
 	}
 	local function install(path, checkSize, ref)
@@ -279,18 +281,80 @@ local function verifyParkCamera(revision)
 
 	install("f17_hub/07_stage_and_viewport.luau")
 	install("f17_hub/08_hub_controller_patch.luau")
+	local scenery = make("Model", "GridironShowcaseStage", workspace)
+	local stand = make("Part", "RigStandPoint", scenery)
+	stand.Position = Vector3.new(0, 220, 4000)
+	stand.CFrame, stand.Size = CFrame.new(stand.Position), Vector3.new(3, .1, 3)
+	local rig, stance, plantedPose
+	if groundingRevision then
+		local turf = make("Folder", "TurfField", scenery)
+		local support = make("Part", "TurfBand", turf)
+		support.Position, support.Size = Vector3.new(0, 219.5, 4000), Vector3.new(280, 1, 6.5)
+		support.CanCollide = true
+		local turfY = support.Position.Y + support.Size.Y / 2
+		local starterCharacter = make("Model", "StarterCharacter", starter)
+		make("Humanoid", "Humanoid", starterCharacter)
+		local function part(name, position, size, parent)
+			local p = make("Part", name, starterCharacter)
+			p.Position, p.CFrame, p.Size = position, CFrame.new(position), size or Vector3.one
+			if parent then
+				local motor = make("Motor6D", name .. "Joint", p)
+				motor.Part0, motor.Part1, motor.C0 = parent, p, CFrame.identity
+			end
+			return p
+		end
+		part("HumanoidRootPart", Vector3.new(0, 2.5, 0))
+		local hips = part("LowerTorso", Vector3.new(0, 2.5, 0))
+		local chest = part("UpperTorso", Vector3.new(0, 3.5, 0), nil, hips)
+		part("Head", Vector3.new(0, 4.8, 0), nil, chest)
+		for sideIndex, side in ipairs({ "Left", "Right" }) do
+			local x = sideIndex == 1 and -1 or 1
+			local upper = part(side .. "UpperArm", Vector3.new(x, 3.5, 0), nil, chest)
+			local lower = part(side .. "LowerArm", Vector3.new(x, 2.75, 0), nil, upper)
+			part(side .. "Hand", Vector3.new(x, 2, 0), nil, lower)
+			part(side .. "UpperLeg", Vector3.new(x / 2, 1.8, 0))
+			part(side .. "LowerLeg", Vector3.new(x / 2, 1, 0))
+			part(side .. "Foot", Vector3.new(x / 2, .3, 0), Vector3.new(.7, .6, 1))
+		end
+		rbx.implementMethod("Workspace", "Raycast", function(_, _, _, params)
+			assert(params.FilterType == rbx.Enum.RaycastFilterType.Include and params.RespectCanCollide)
+			assert(params.FilterDescendantsInstances[1] == turf)
+			return { Instance = support, Position = Vector3.new(0, turfY, 4000) }
+		end)
+		rbx.implementProperty("Workspace", "CurrentCamera", function() return nil end)
+		rbx.implementMethod("Model", "GetPivot", function(model) return model.PrimaryPart.CFrame end)
+		rbx.implementMethod("Model", "GetBoundingBox", function(model) return model:GetPivot(), Vector3.new(2, 5.3, 1) end)
+		rbx.implementMethod("Model", "PivotTo", function(model, cf)
+			local previous = model:GetPivot()
+			for _, p in model:GetChildren() do
+				if p:IsA("BasePart") then
+					p.CFrame = cf * previous:ToObjectSpace(p.CFrame)
+					p.Position = p.CFrame.Position
+				end
+			end
+		end)
+		install("f11/stage/06_showcase_rig_and_camera_markers.luau", true, groundingRevision)
+		rig = scenery.ShowcaseRig
+		plantedPose = { turfY = turfY, root = rig.HumanoidRootPart.CFrame,
+			left = rig.LeftFoot.CFrame, right = rig.RightFoot.CFrame }
+	end
 	install("f11/stage/08_showcase_camera_client.luau", true, revision)
+	if groundingRevision then
+		install("f11/stage/09_rig2_showcase_stance.luau", true, revision)
+		stance = scripts.GridironRig2Stance
+	end
 	install("f17_bugfix/00_fix_floating_character_p0.luau")
 	local legacy, stage = scripts.GridironShowcaseCamera, modules.StageAndViewport
 	local oldLegacy, oldStage = legacy.Source, stage.Source
 	gui.Parent = playerGui
-	local scenery = make("Model", "GridironShowcaseStage", workspace)
-	local marker = make("Part", "Cam_Home", make("Folder", "CameraMarkers", scenery))
-	local stand = make("Part", "RigStandPoint", scenery)
-	stand.Position = Vector3.new(0, 220, 4000)
-	marker.CFrame = CFrame.lookAt(stand.Position + Vector3.new(-3, 3, 10), stand.Position)
-	local rig
-	if revision then
+	local marker
+	if groundingRevision then
+		marker = scenery.CameraMarkers.Cam_Home
+	else
+		marker = make("Part", "Cam_Home", make("Folder", "CameraMarkers", scenery))
+		marker.CFrame = CFrame.lookAt(stand.Position + Vector3.new(-3, 3, 10), stand.Position)
+	end
+	if revision and not groundingRevision then
 		rig = make("Model", "ShowcaseRig", scenery)
 		rig:SetAttribute("Rig2Showcase", true)
 		local rigRoot = make("Part", "HumanoidRootPart", rig)
@@ -303,6 +367,19 @@ local function verifyParkCamera(revision)
 	hrp.Position = Vector3.new(0, 3, 1010)
 	hrp.CFrame = CFrame.new(hrp.Position)
 	local cameraTypes = rbx.Enum.CameraType
+	local function assertPlanted(label)
+		if not plantedPose then return end
+		assert(scenery.ShowcaseRig == rig and rig:GetAttribute("Rig2Showcase"), label .. ": lost tagged clone")
+		assert(rig.Humanoid.EvaluateStateMachine == false and rig.Humanoid.AutomaticScalingEnabled == false,
+			label .. ": Humanoid can move or rescale the planted clone")
+		for _, foot in { rig.LeftFoot, rig.RightFoot } do
+			local gap = foot.Position.Y - foot.Size.Y / 2 - plantedPose.turfY
+			assert(math.abs(gap) < .001, ("%s: %s sole gap %.6f studs"):format(label, foot.Name, gap))
+		end
+		assert(rig.HumanoidRootPart.CFrame == plantedPose.root and rig.LeftFoot.CFrame == plantedPose.left
+			and rig.RightFoot.CFrame == plantedPose.right, label .. ": root or cleats moved")
+	end
+	assertPlanted("after P0 Edit chunk")
 
 	local function start()
 		local render = signal()
@@ -315,6 +392,7 @@ local function verifyParkCamera(revision)
 		function player:GetAttributeChangedSignal() return signal() end
 		services.Players = { LocalPlayer = player }
 		services.RunService.RenderStepped = render
+		services.RunService.BindToRenderStep = function(_, _, _, callback) render:Connect(callback) end
 		services.UserInputService, services.Lighting = input, {}
 		services.ReplicatedStorage = {
 			WaitForChild = function(_, name) return assert(name == "GridironShowcase" and showcase) end,
@@ -325,7 +403,7 @@ local function verifyParkCamera(revision)
 			GetPropertyChangedSignal = signal,
 		}
 		local runtime = table.clone(env)
-		local state = { plays = 0, grounds = 0 }
+		local state = { plays = 0, grounds = 0, stanceFrames = 0 }
 		local dependencies = {
 			RemotesBridge = { playNow = function(mode) assert(mode == "Park"); state.plays += 1 end },
 			BuildCardSync = { apply = noOp, toast = noOp },
@@ -340,11 +418,19 @@ local function verifyParkCamera(revision)
 			CurrentCamera = camera, StreamingEnabled = false,
 			WaitForChild = function(_, name) return assert(workspace:FindFirstChild(name)) end,
 			FindFirstChild = function(_, name) return workspace:FindFirstChild(name) end,
+			BulkMoveTo = function(_, parts, positions)
+				state.stanceFrames += 1
+				for i, p in ipairs(parts) do
+					assert(p ~= rig.HumanoidRootPart and p ~= rig.LeftFoot and p ~= rig.RightFoot)
+					p.CFrame, p.Position = positions[i], positions[i].Position
+				end
+			end,
 		}
 		runtime.script = stage
 		local controller = compile(stage.Source, stage.Name, runtime)()
 		controller.refreshAll, controller.refreshViewport, controller.bindDragOrbit = noOp, noOp, noOp
 		dependencies.StageAndViewport = controller
+		if stance then compile(stance.Source, stance.Name, runtime)() end
 		compile(legacy.Source, legacy.Name, runtime)()
 		local hubRuntime = table.clone(runtime)
 		hubRuntime.script = gui.GridironUIController
@@ -393,6 +479,16 @@ local function verifyParkCamera(revision)
 	end
 
 	camera, render, player, input, state = start()
+	local function assertStance(label)
+		if not stance then return end
+		local before, chest = state.stanceFrames, rig.UpperTorso.CFrame
+		render.fire(.2)
+		render.fire(.2)
+		assert(state.stanceFrames > before and rig.UpperTorso.CFrame ~= chest, label .. ": stance stopped")
+		assert(state.grounds == 0, label .. ": hub called legacy regrounding")
+		assertPlanted(label)
+	end
+	assertStance("Home before Park")
 	if revision then
 		local function assertOrbit(base)
 			local expected = CFrame.new(stand.Position) * CFrame.Angles(0, -75 * .011, 0)
@@ -405,8 +501,11 @@ local function verifyParkCamera(revision)
 		assertOrbit(marker.CFrame)
 		camera.ViewportSize = rbx.Vector2.new(1080, 1920)
 		render.fire(0)
-		local rigPos = rig.HumanoidRootPart.Position
-		assertOrbit(CFrame.lookAt(rigPos + Vector3.new(0, .7, -11.4), rigPos + Vector3.new(0, -1.25, 0)))
+		local rigRoot = rig.HumanoidRootPart
+		local front = rigRoot.CFrame.LookVector
+		front = Vector3.new(front.X, 0, front.Z).Unit
+		assertOrbit(CFrame.lookAt(rigRoot.Position + front * 11.4 + Vector3.new(0, .7, 0),
+			rigRoot.Position + Vector3.new(0, -1.25, 0)))
 		camera.ViewportSize = rbx.Vector2.new(1920, 1080)
 	end
 	play.MouseButton1Click.fire()
@@ -417,6 +516,7 @@ local function verifyParkCamera(revision)
 	hubToggle.MouseButton1Click.fire()
 	render.fire(1 / 60)
 	assert(root.Visible and not parkHud.Visible and not matchHud.Enabled and camera.CameraType == cameraTypes.Scriptable)
+	assertStance("Home after Park HUD return")
 	player.Character = nil
 	play.MouseButton1Click.fire()
 	assert(state.plays == 2 and not root.Visible)
@@ -433,15 +533,20 @@ local function verifyParkCamera(revision)
 	assert(camera.CFrame == manual)
 
 	input.InputBegan.fire({ KeyCode = rbx.Enum.KeyCode.M }, false)
+	assertStance("Home after M return")
 	player.Character = nil
 	play.MouseButton1Click.fire()
 	hubToggle.MouseButton1Click.fire()
 	player.Character = char
 	render.fire(1 / 60)
 	assert(root.Visible and camera.CameraType == cameraTypes.Scriptable)
+	assertStance("Home after pending-handoff reopen")
 	print(("Park camera (%s): real f17 hub controller; grounding patch, Home -> Park -> Home, delayed rig and reopen OK"):format(revision or "baseline"))
 	if revision then print("Rig 2: reproduced the hub/orbit overwrite; verified planted orbit in landscape and portrait") end
+	if groundingRevision then
+		print(("Rig 2 (%s): both sole gaps <0.001 studs, root and feet unchanged; stance active before and after Park returns"):format(groundingRevision))
+	end
 end
 
 verifyParkCamera()
-if process.args[1] then verifyParkCamera(process.args[1]) end
+if process.args[1] then verifyParkCamera(process.args[1], process.args[2]) end
