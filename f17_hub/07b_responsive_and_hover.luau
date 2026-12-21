@@ -67,29 +67,46 @@ function M.fitViewport(root: Frame, sc: UIScale, hdr: Frame, hDiv: Frame?, nav: 
 	views.Position = UO(pad, sy + (mob and 100 or 118)); views.Size = U2(1, -pad * 2, 1, -(sy + (mob and 156 or 178))); views.ClipsDescendants = false
 	grid.Position = mob and U2(0, 0, 0.40, 0) or UO(0, 0)
 	grid.Size = mob and U2(1, 0, 0.49, 0) or U2(0.54, 0, 1, 0)
+	grid:SetAttribute("ResponsiveApplied", true)
 	local gl = grid:FindFirstChildOfClass("UIGridLayout")
-	local gw = (vp.X / s - pad * 2) * (mob and 1 or 0.54) - 8
+	local vw, vh = vp.X / s - pad * 2, vp.Y / s - (sy + (mob and 156 or 178))
+	local gw = vw * (mob and 1 or 0.54) - 8
+	local gh = vh * (mob and 0.49 or 1) - 8
 	local oneCol = mob and gw < 340
+	local gp = oneCol and 8 or (mob and 12 or 18)
 	if gl then
-		local gp = oneCol and 8 or (mob and 12 or 18)
+		gl.FillDirection = Enum.FillDirection.Horizontal
+		gl.FillDirectionMaxCells = oneCol and 1 or 2
 		gl.CellPadding = UO(oneCol and 0 or gp, gp)
 		gl.CellSize = oneCol and U2(1, 0, 0.25, -6) or U2(0.5, -gp * 0.5, 0.5, -gp * 0.5)
 	end
+	local cellH = oneCol and (gh * 0.25 - 6) or (gh * 0.5 - gp * 0.5)
+	local tight = oneCol or cellH < 96
+	local ctaW = mob and 52 or 64
+	local topH = tight and 18 or 22
 	for _, c in ipairs(grid:GetChildren()) do
 		if c:IsA("TextButton") then
-			local t, sb, cta = c:FindFirstChild("Title"), c:FindFirstChild("Sub"), c:FindFirstChild("ActionBtn")
+			local t, sb, cta, pill = c:FindFirstChild("Title"), c:FindFirstChild("Sub"), c:FindFirstChild("ActionBtn"), c:FindFirstChild("StatusPill")
+			local hasCta = cta ~= nil and cta:IsA("TextButton")
+			if hasCta then
+				(cta :: TextButton).Size = UO(ctaW, topH)
+				(cta :: TextButton).Position = U2(1, -8, 0, tight and 5 or 8)
+			end
+			if pill and pill:IsA("Frame") then
+				pill.Position = UO(8, tight and 5 or 8)
+				pill.Size = U2(1, hasCta and -(ctaW + 22) or -16, 0, topH)
+				local ps = pill:FindFirstChildOfClass("UISizeConstraint")
+				if ps then ps.MinSize = Vector2.new(0, topH); ps.MaxSize = Vector2.new(116, topH) end
+			end
 			if t and t:IsA("TextLabel") then
-				t.TextSize = oneCol and 16 or (mob and 18 or 22)
-				t.Position = U2(0, 12, 1, oneCol and -52 or -66)
-				t.Size = U2(1, -24, 0, oneCol and 20 or 26)
+				t.TextSize = tight and 15 or (mob and 18 or 22)
+				t.Position = U2(0, 8, 1, tight and -44 or -66)
+				t.Size = U2(1, -16, 0, tight and 18 or 26)
 			end
 			if sb and sb:IsA("TextLabel") then
-				sb.TextSize = mob and 10 or 11
-				sb.Position = U2(0, 12, 1, oneCol and -30 or -39)
-				sb.Size = U2(1, -24, 0, oneCol and 26 or 34)
-			end
-			if cta and cta:IsA("TextButton") then
-				cta.Size = mob and UO(52, 22) or UO(64, 26)
+				sb.TextSize = tight and 9 or (mob and 10 or 11)
+				sb.Position = U2(0, 8, 1, tight and -25 or -39)
+				sb.Size = U2(1, -16, 0, tight and 22 or 34)
 			end
 		end
 	end
@@ -98,10 +115,14 @@ function M.fitViewport(root: Frame, sc: UIScale, hdr: Frame, hDiv: Frame?, nav: 
 	ac.Size = mob and U2(1, 0, 0, 82) or U2(0.41, 0, 0, 90)
 end
 
+local hoverBound: { [Instance]: boolean } = {}
 function M.bindCardHovers(grid: Frame)
 	local ti = TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 	for _, c in ipairs(grid:GetChildren()) do
-		if c:IsA("TextButton") then
+		if c:IsA("TextButton") and not hoverBound[c] and c:GetAttribute("HoverBound") ~= true then
+			hoverBound[c] = true
+			c:SetAttribute("HoverBound", true)
+			c.Destroying:Connect(function() hoverBound[c] = nil end)
 			local st = c:FindFirstChildOfClass("UIStroke")
 			local hs = c:FindFirstChild("HoverScale")
 			if st then

@@ -1,8 +1,9 @@
 -- f17_hub/04_hub_cards_base.luau
 -- Strictly idempotent, non-destructive in-place upgrade of HubView.CardGrid & the 4 Home cards:
--- reuses existing UIGridLayout/UIPadding/UICorner/UIGradient by class, preserves CardIllustration,
--- eliminates pill clipping, negative Play Now title width, and wrapped subtitle overflow on 390x844
--- portrait and single-column overflow while keeping desktop 2x2 layout intact.
+-- reuses existing UIGridLayout/UIPadding/UICorner/UIGradient by class, preserves responsive
+-- Position/Size/CellSize when already set, clears inherited FillDirectionMaxCells=1, preserves
+-- CardIllustration, and prevents pill/CTA overlap, <82px vertical overlap, negative title width,
+-- and wrapped subtitle overflow across desktop and 390x844 portrait.
 
 local hub = game:GetService("StarterGui"):WaitForChild("GridironUI"):WaitForChild("Root"):WaitForChild("Views"):WaitForChild("HubView")
 local C3, U2, UO, V2 = Color3.fromHex, UDim2.new, UDim2.fromOffset, Vector2.new
@@ -45,17 +46,35 @@ local function stroke(p: Instance, name: string, hex: string, t: number, tr: num
 	return s
 end
 
-local grid = upsert("Frame", hub, "CardGrid", {
-	Size = U2(0.54, 0, 1, 0), BackgroundTransparency = 1, ClipsDescendants = false,
-})
+local existingGrid = hub:FindFirstChild("CardGrid")
+local keepResponsive = existingGrid ~= nil and existingGrid:IsA("Frame")
+	and (existingGrid:GetAttribute("ResponsiveApplied") == true or existingGrid.Position.Y.Scale > 0)
+
+local gridProps: { [string]: any } = { BackgroundTransparency = 1, ClipsDescendants = false }
+if not keepResponsive then
+	gridProps.Position = UO(0, 0)
+	gridProps.Size = U2(0.54, 0, 1, 0)
+end
+local grid = upsert("Frame", hub, "CardGrid", gridProps)
 upsertClass("UIPadding", grid, "UIPadding", {
 	PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4),
 	PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4),
 })
-upsertClass("UIGridLayout", grid, "UIGridLayout", {
-	CellSize = U2(0.5, -9, 0.5, -9), CellPadding = UO(18, 18),
+
+local glProps: { [string]: any } = {
+	FillDirection = Enum.FillDirection.Horizontal,
 	SortOrder = Enum.SortOrder.LayoutOrder,
-})
+}
+if not keepResponsive then
+	glProps.FillDirectionMaxCells = 2
+	glProps.CellSize = U2(0.5, -9, 0.5, -9)
+	glProps.CellPadding = UO(18, 18)
+else
+	local curGl = grid:FindFirstChildOfClass("UIGridLayout")
+	local isOneCol = curGl ~= nil and curGl.CellSize.X.Scale >= 0.9
+	glProps.FillDirectionMaxCells = isOneCol and 1 or 2
+end
+upsertClass("UIGridLayout", grid, "UIGridLayout", glProps)
 
 local cards = {
 	{ "PlayNowCard", "#22C55E", "LIVE · PLAY NOW", "PLAY NOW", "Park 2v2, Quick Match & Ranked.", "#14532D", "#0F291E", "#070A10", "#FFFFFF", 2.0, 0.04, "PLAY" },
@@ -113,47 +132,47 @@ for idx, c in ipairs(cards) do
 		}),
 	})
 
-	-- Clamp StatusPill width to card width (reserving top-right ActionBtn space on PlayNowCard) so it never clips.
+	-- Compact-safe top row (Y=6, H=18 -> bottom=24px) & clamped StatusPill with >=8px clearance before CTA.
 	local pill = upsert("Frame", card, "StatusPill", {
-		Size = U2(1, hasCta and -64 or -16, 0, 22), Position = UO(8, 8),
+		Size = U2(1, hasCta and -72 or -16, 0, 18), Position = UO(8, 6),
 		BackgroundColor3 = C3("#090D16"), BackgroundTransparency = 0.16, ClipsDescendants = true, ZIndex = 7,
 	})
-	corner(pill, 11); stroke(pill, "UIStroke", c[2], 1.15, 0.25)
-	upsertClass("UISizeConstraint", pill, "PillSize", { MinSize = V2(0, 22), MaxSize = V2(116, 22) })
+	corner(pill, 9); stroke(pill, "UIStroke", c[2], 1.15, 0.25)
+	upsertClass("UISizeConstraint", pill, "PillSize", { MinSize = V2(0, 18), MaxSize = V2(116, 18) })
 	local dot = upsertClass("Frame", pill, "Dot", {
-		Size = UO(6, 6), Position = U2(0, 8, 0.5, 0), AnchorPoint = V2(0, 0.5),
+		Size = UO(5, 5), Position = U2(0, 7, 0.5, 0), AnchorPoint = V2(0, 0.5),
 		BackgroundColor3 = C3(c[2]), BorderSizePixel = 0, ZIndex = 8,
 	})
 	dot.Name = "Dot"; corner(dot, 3)
 	local lbl = upsertClass("TextLabel", pill, "Label", {
-		Size = U2(1, -20, 1, 0), Position = UO(18, 0), BackgroundTransparency = 1,
+		Size = U2(1, -18, 1, 0), Position = UO(16, 0), BackgroundTransparency = 1,
 		Font = Enum.Font.GothamBlack, TextSize = 9, TextColor3 = C3("#F8FAFC"),
 		Text = c[3], TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 8,
 	})
 	lbl.Name = "Label"
 
-	-- Top-right PLAY CTA frees full bottom width so Title and wrapped Sub never clip or go negative on portrait.
 	if hasCta then
 		local cta = upsert("TextButton", card, "ActionBtn", {
-			Size = UO(48, 22), Position = U2(1, -8, 0, 8), AnchorPoint = V2(1, 0),
+			Size = UO(48, 18), Position = U2(1, -8, 0, 6), AnchorPoint = V2(1, 0),
 			BackgroundColor3 = C3("#22C55E"), Font = Enum.Font.GothamBlack, TextSize = 10,
 			TextColor3 = C3("#052E16"), Text = c[12], AutoButtonColor = false, ZIndex = 8,
 		})
-		corner(cta, 11); stroke(cta, "UIStroke", "#BBF7D0", 1.1, 0.35)
+		corner(cta, 9); stroke(cta, "UIStroke", "#BBF7D0", 1.1, 0.35)
 		upsertClass("UIGradient", cta, "UIGradient", {
 			Rotation = 90, Color = ColorSequence.new(C3("#4ADE80"), C3("#16A34A")),
 		})
 	end
 
+	-- Bottom text stack fits cleanly even at cellH=76px (top=76-52=24px == pill bottom, 0px overlap).
 	upsert("TextLabel", card, "Title", {
-		Size = U2(1, -16, 0, 24), Position = U2(0, 8, 1, -64),
-		BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 20, RichText = true,
+		Size = U2(1, -16, 0, 20), Position = U2(0, 8, 1, -52),
+		BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 18, RichText = true,
 		Text = "<i>" .. c[4] .. "</i>", TextColor3 = C3("#FFFFFF"),
 		TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 7,
 	})
 	upsert("TextLabel", card, "Sub", {
-		Size = U2(1, -16, 0, 36), Position = U2(0, 8, 1, -38),
-		BackgroundTransparency = 1, Font = Enum.Font.GothamMedium, TextSize = 10, LineHeight = 1.05,
+		Size = U2(1, -16, 0, 29), Position = U2(0, 8, 1, -31),
+		BackgroundTransparency = 1, Font = Enum.Font.GothamMedium, TextSize = 9, LineHeight = 1.05,
 		TextWrapped = true, TextTruncate = Enum.TextTruncate.AtEnd,
 		Text = c[5], TextColor3 = C3("#94A3B8"),
 		TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 7,
