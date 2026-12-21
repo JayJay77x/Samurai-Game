@@ -17,11 +17,16 @@ def inspection_window(scene):
     existing = next((window for window in wm.windows if window.scene == scene), None)
     if existing:
         return existing
-    if bpy.app.background or not bpy.context.window:
-        raise RuntimeError("Run inspection from the Text Editor in a visible Blender window.")
+    original = bpy.context.window
+    if bpy.app.background or not original:
+        return None
     previous = {window.as_pointer() for window in wm.windows}
-    if bpy.ops.wm.window_new_main() != {"FINISHED"}:
-        raise RuntimeError("Blender could not open an inspection window.")
+    with bpy.context.temp_override(window=original):
+        if not bpy.ops.wm.window_new_main.poll():
+            print("[Gridiron] Goalpost stage built; un-maximize the Text Editor and rerun to open the inspection window.")
+            return None
+        if bpy.ops.wm.window_new_main() != {"FINISHED"}:
+            raise RuntimeError("Blender could not open an inspection window.")
     window = next((item for item in wm.windows if item.as_pointer() not in previous), None)
     if window is None:
         raise RuntimeError("Blender did not expose the new inspection window.")
@@ -75,14 +80,14 @@ def run(number):
         previous = scene.collection.children.get(f"{NAME}_{number - 1:02d}")
         if previous is None or previous.get(api.STAGE_KEY) != number - 1 or not previous.get(api.OWNER):
             raise RuntimeError(f"Run goalpost stage {number - 1:02d} first.")
-    window = inspection_window(scene)
     group = api.stage(number, target=scene)
     if number == 4:
         frame(api, group, scene)
     else:
         parts = ("base", "neck", "uprights")
         build(api, group, sections=(parts[number - 1],))
-    if window.screen:
+    window = inspection_window(scene)
+    if window and window.screen:
         for area in window.screen.areas:
             if area.type == "VIEW_3D":
                 space = area.spaces.active
