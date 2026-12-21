@@ -5,7 +5,7 @@ local roblox = require("@lune/roblox")
 local serde = require("@lune/serde")
 
 local path = "f11/stage/"
-local placement, runtime
+local placement, cameraRuntime, runtime
 for _, name in ipairs({
 	"06_showcase_rig_and_camera_markers.luau",
 	"08_showcase_camera_client.luau",
@@ -20,6 +20,7 @@ for _, name in ipairs({
 		for code in source:gmatch("%[" .. embedded .. "%[(.-)%]" .. embedded .. "%]") do
 			luau.compile(code)
 			count += 1
+			if name:sub(1, 2) == "08" then cameraRuntime = code end
 			if name:sub(1, 2) == "09" then runtime = code end
 		end
 	end
@@ -37,6 +38,7 @@ local function node(class, parent, name)
 		return class == candidate or (class == "Motor6D" and candidate == "JointInstance")
 	end
 	function object:FindFirstChild(child) return self.entries[child] end
+	object.WaitForChild = object.FindFirstChild
 	function object:GetDescendants() return self.descendants end
 	function object:IsDescendantOf(ancestor) return parent == ancestor end
 	function object:GetAttribute(attribute) return self[attribute] end
@@ -97,6 +99,60 @@ local function checkStarterFallback()
 	print("StarterCharacter-only Edit mode: installed and replaced tagged ShowcaseRig")
 end
 checkStarterFallback()
+
+local function checkDragOrbit()
+	local world = node("Workspace")
+	local stage = node("Model", world, "GridironShowcaseStage")
+	local stand = node("BasePart", stage, "RigStandPoint")
+	stand.Position = V(2, 220, 4005)
+	local markers = node("Folder", stage, "CameraMarkers")
+	local home = node("BasePart", markers, "Cam_Home")
+	home.CFrame = CFrame.lookAt(stand.Position + V(-3, 3, 10), stand.Position)
+	local showcase = node("Model", stage, "ShowcaseRig")
+	showcase.Rig2Showcase = true
+	function showcase:PivotTo(cf) self.pivot = cf end
+	world.CurrentCamera = {}
+
+	local function signal()
+		return { Connect = function(self, callback) self.fire = callback end }
+	end
+	local mouse = { MouseButton1 = "button", MouseMovement = "movement" }
+	local inputs = { InputBegan = signal(), InputChanged = signal(), InputEnded = signal() }
+	local step = signal()
+	local player = node("Player")
+	node("PlayerGui", player, "PlayerGui")
+	player.CharacterAdded = signal()
+	local storage = node("ReplicatedStorage")
+	local api = node("Folder", storage, "GridironShowcase")
+	api.SetMode, api.RefreshRig = { Event = signal() }, { Event = signal() }
+	local services = {
+		Players = { LocalPlayer = player },
+		RunService = { RenderStepped = step },
+		UserInputService = inputs,
+		ReplicatedStorage = storage,
+	}
+	luau.load(assert(cameraRuntime), { environment = {
+		game = { GetService = function(_, name) return services[name] end },
+		workspace = world,
+		CFrame = CFrame,
+		Vector3 = roblox.Vector3,
+		Enum = { CameraType = { Scriptable = "scriptable" }, UserInputType = mouse },
+	} })()
+	step.fire(.2)
+	local initial = world.CurrentCamera.CFrame.Position
+	inputs.InputBegan.fire({ UserInputType = mouse.MouseButton1, Position = V(0, 0, 0) }, false)
+	inputs.InputChanged.fire({ UserInputType = mouse.MouseMovement, Position = V(75, 0, 0) })
+	step.fire(.2)
+	local rotated = world.CurrentCamera.CFrame
+	local expected = stand.Position
+		+ CFrame.Angles(0, -75 * .011, 0):VectorToWorldSpace(initial - stand.Position)
+	assert((rotated.Position - expected).Magnitude < .01 and not showcase.pivot)
+	showcase.Rig2Showcase = false
+	step.fire(.2)
+	assert((world.CurrentCamera.CFrame.Position - initial).Magnitude < .01 and showcase.pivot)
+	print("Camera drag: orbits around the stand for rig 2; pivots the untagged fallback")
+end
+checkDragOrbit()
 
 local workspace = node("Workspace")
 local stage = node("Model", workspace, "GridironShowcaseStage")
