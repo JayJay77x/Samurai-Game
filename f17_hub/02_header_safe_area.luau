@@ -1,0 +1,59 @@
+-- f17_hub/02_header_safe_area.luau
+-- Idempotent patch on top of f16: rebuilds SeasonTag & Header with proper top safe-area clearance
+-- below Roblox CoreGui topbar, GD crest + unclipped GRIDIRON wordmark, and glassmorphic RightCluster.
+
+local StarterGui = game:GetService("StarterGui")
+local root = StarterGui:WaitForChild("GridironUI"):WaitForChild("Root") :: Frame
+
+local function mk(cls: string, parent: Instance, props: { [string]: any }): any
+	local inst = Instance.new(cls)
+	for k, v in pairs(props) do (inst :: any)[k] = v end
+	inst.Parent = parent
+	return inst
+end
+local function corner(p: Instance, px: number) mk("UICorner", p, { CornerRadius = UDim.new(0, px) }) end
+local function stroke(p: Instance, hex: string, t: number, tr: number?)
+	mk("UIStroke", p, { Color = Color3.fromHex(hex), Thickness = t, Transparency = tr or 0, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+end
+
+for _, n in ipairs({ "SeasonTag", "Header", "HeaderDivider" }) do
+	local old = root:FindFirstChild(n)
+	if old then old:Destroy() end
+end
+
+local hdr = mk("Frame", root, { Name = "Header", Size = UDim2.new(1, -64, 0, 56), Position = UDim2.fromOffset(32, 64), BackgroundTransparency = 1 })
+
+local brand = mk("Frame", hdr, { Name = "BrandBlock", Size = UDim2.fromOffset(192, 52), Position = UDim2.fromOffset(0, 2), BackgroundTransparency = 1 })
+local crest = mk("Frame", brand, { Name = "GDCrest", Size = UDim2.fromOffset(38, 38), Position = UDim2.fromOffset(0, 6), BackgroundColor3 = Color3.fromHex("#FACC15") })
+corner(crest, 10); stroke(crest, "#FEF08A", 1.2, 0.2)
+mk("UIGradient", crest, { Rotation = 135, Color = ColorSequence.new(Color3.fromHex("#FDE047"), Color3.fromHex("#D97706")) })
+mk("TextLabel", crest, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 16, RichText = true, Text = "<i>GD</i>", TextColor3 = Color3.fromHex("#090D16") })
+
+mk("TextLabel", brand, { Name = "Wordmark", Size = UDim2.fromOffset(146, 26), Position = UDim2.fromOffset(48, 4), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 23, RichText = true, Text = "<i>GRIDIRON</i>", TextColor3 = Color3.fromHex("#FFFFFF"), TextXAlignment = Enum.TextXAlignment.Left })
+mk("TextLabel", brand, { Name = "SubBrand", Size = UDim2.fromOffset(146, 14), Position = UDim2.fromOffset(49, 30), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 9, TextColor3 = Color3.fromHex("#FACC15"), Text = "FOOTBALL · SEASON 01", TextXAlignment = Enum.TextXAlignment.Left })
+
+mk("Frame", hdr, { Name = "BrandDivider", Size = UDim2.fromOffset(1, 36), Position = UDim2.fromOffset(202, 10), BackgroundColor3 = Color3.fromHex("#334155"), BackgroundTransparency = 0.25, BorderSizePixel = 0 })
+
+mk("TextLabel", hdr, { Name = "PageTitle", Size = UDim2.new(1, -616, 0, 28), Position = UDim2.fromOffset(218, 4), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 22, RichText = true, Text = "<i>WHAT ARE WE PLAYING?</i>", TextColor3 = Color3.fromHex("#FFFFFF"), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd })
+mk("TextLabel", hdr, { Name = "PageSubtitle", Size = UDim2.new(1, -616, 0, 16), Position = UDim2.fromOffset(218, 32), BackgroundTransparency = 1, Font = Enum.Font.GothamMedium, TextSize = 11, TextColor3 = Color3.fromHex("#94A3B8"), Text = "Pick one. Your build and your squad come with you.", TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd })
+
+local rc = mk("Frame", hdr, { Name = "RightCluster", Size = UDim2.fromOffset(316, 48), Position = UDim2.new(1, 0, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), BackgroundTransparency = 1 })
+mk("UIListLayout", rc, { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder })
+
+local function statPill(name: string, badgeHex: string, sym: string, val: string, order: number, w: number)
+	local p = mk("Frame", rc, { Name = name, Size = UDim2.fromOffset(w, 34), BackgroundTransparency = 1, LayoutOrder = order })
+	local dot = mk("TextLabel", p, { Size = UDim2.fromOffset(24, 24), Position = UDim2.new(0, 0, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = Color3.fromHex(badgeHex), Font = Enum.Font.GothamBlack, TextSize = 11, TextColor3 = Color3.fromHex("#090D16"), Text = sym })
+	corner(dot, 12)
+	mk("TextLabel", p, { Name = "Value", Size = UDim2.new(1, -28, 1, 0), Position = UDim2.fromOffset(28, 0), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 14, TextColor3 = Color3.fromHex("#FFFFFF"), Text = val, TextXAlignment = Enum.TextXAlignment.Left })
+end
+
+statPill("CoinsPill", "#FACC15", "C", "1,750", 1, 86)
+statPill("RepPill", "#22C55E", "R", "0", 2, 54)
+
+local chip = mk("TextButton", rc, { Name = "ProfileChip", Size = UDim2.fromOffset(148, 44), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, LayoutOrder = 3 })
+mk("TextLabel", chip, { Name = "PlayerName", Size = UDim2.new(1, -50, 0, 17), Position = UDim2.fromOffset(0, 6), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 13, TextColor3 = Color3.fromHex("#FFFFFF"), Text = "PLAYER", TextXAlignment = Enum.TextXAlignment.Right, TextTruncate = Enum.TextTruncate.AtEnd })
+mk("TextLabel", chip, { Name = "RepMeta", Size = UDim2.new(1, -50, 0, 14), Position = UDim2.fromOffset(0, 24), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 10, TextColor3 = Color3.fromHex("#FACC15"), Text = "ROOKIE · 0 REP", TextXAlignment = Enum.TextXAlignment.Right, TextTruncate = Enum.TextTruncate.AtEnd })
+local av = mk("ImageLabel", chip, { Name = "Avatar", Size = UDim2.fromOffset(38, 38), Position = UDim2.new(1, 0, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), BackgroundColor3 = Color3.fromHex("#1E293B"), Image = "" })
+corner(av, 19); stroke(av, "#FACC15", 1.8, 0)
+
+print("[f17_hub 02] Patched spotless safe-area Header & floating RightCluster (no stray divider).")
