@@ -29,12 +29,19 @@ end
 
 -- Water-fill the position's core skills first each round, preserving manual investments.
 local focus = {QB = 2, WR = 3, RB = 4, CB = 5, S = 5, DL = 5}
+local defensiveSkills = {
+	CB = {ManCoverage=true, Press=true},
+	S = {ZoneCoverage=true, HitPower=true},
+	DL = {Tackling=true, Strength=true},
+}
 function M.auto(st, caps)
 	local priority = focus[st.pos.id] or 1
+	local secondary = defensiveSkills[st.secondary]
 	local eligible = {}
 	for i, cat in ipairs(UI.categories) do
 		for _, it in ipairs(cat.items) do
 			local weight = i==priority and 3 or (i==1 or i==focus[st.secondary]) and 2 or 1
+			if secondary and secondary[it.k] then weight += 1 end
 			table.insert(eligible, {key = it.k, weight = weight})
 		end
 	end
