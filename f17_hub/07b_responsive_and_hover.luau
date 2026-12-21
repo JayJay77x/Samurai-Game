@@ -88,9 +88,9 @@ function M.fitViewport(root: Frame, sc: UIScale, hdr: Frame, hDiv: Frame?, nav: 
 		if c:IsA("TextButton") then
 			local t, sb, cta, pill = c:FindFirstChild("Title"), c:FindFirstChild("Sub"), c:FindFirstChild("ActionBtn"), c:FindFirstChild("StatusPill")
 			local hasCta = cta ~= nil and cta:IsA("TextButton")
-			if hasCta then
-				(cta :: TextButton).Size = UO(ctaW, topH)
-				(cta :: TextButton).Position = U2(1, -8, 0, tight and 5 or 8)
+			if cta and cta:IsA("TextButton") then
+				cta.Size = UO(ctaW, topH)
+				cta.Position = U2(1, -8, 0, tight and 5 or 8)
 			end
 			if pill and pill:IsA("Frame") then
 				pill.Position = UO(8, tight and 5 or 8)
