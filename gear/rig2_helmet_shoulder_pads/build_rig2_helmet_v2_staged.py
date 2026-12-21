@@ -555,6 +555,12 @@ def build_all_staged(colorway="crimson_chrome", auto_fit=True, *, unit_scale=0.2
     return col
 
 
+def layer_branch(root):
+    yield root
+    for child in root.children:
+        yield from layer_branch(child)
+
+
 def export_helmet(output_dir, fmt="FBX"):
     if fmt.upper() != "FBX":
         raise ValueError("Helmet export format must be FBX")
@@ -563,15 +569,37 @@ def export_helmet(output_dir, fmt="FBX"):
         raise RuntimeError("Build all five helmet stages before exporting")
     if bpy.context.mode != "OBJECT":
         raise RuntimeError("Set Blender to Object Mode before exporting")
-    if triangle_count(col) >= TRIANGLE_LIMIT:
-        raise RuntimeError("Helmet assembly exceeds its triangle budget")
     directory = Path(output_dir).expanduser()
     directory.mkdir(parents=True, exist_ok=True)
     filepath = directory / "Gridiron_Rig2_Helmet_V2.fbx"
     layer = bpy.context.view_layer
     active, selected = layer.objects.active, tuple(bpy.context.selected_objects)
     objects = tuple(col.all_objects)
+    helmet_layer = layer.layer_collection.children.get(col.name)
+    if helmet_layer is None:
+        raise RuntimeError("Helmet collection is not in the active view layer")
+    flags = []
+    for branch in layer_branch(helmet_layer):
+        flags.append((branch, "exclude", branch.exclude))
+        flags.append((branch, "hide_viewport", branch.hide_viewport))
+        flags.extend((branch.collection, key, getattr(branch.collection, key))
+                     for key in ("hide_viewport", "hide_select"))
+    flags.extend((obj, key, getattr(obj, key))
+                 for obj in objects for key in ("hide_viewport", "hide_select"))
+    object_state = []
     try:
+        for item, key, _ in flags:
+            if getattr(item, key):
+                setattr(item, key, False)
+        layer.update()
+        for obj in objects:
+            hidden = obj.hide_get()
+            object_state.append((obj, obj.select_get(), hidden))
+            if hidden:
+                obj.hide_set(False)
+        layer.update()
+        if triangle_count(col) >= TRIANGLE_LIMIT:
+            raise RuntimeError("Helmet assembly exceeds its triangle budget")
         for obj in selected:
             obj.select_set(False)
         for obj in objects:
@@ -579,11 +607,18 @@ def export_helmet(output_dir, fmt="FBX"):
         bpy.ops.export_scene.fbx(filepath=str(filepath), use_selection=True, use_mesh_modifiers=True,
                                  object_types={"EMPTY", "MESH"}, bake_anim=False)
     finally:
-        for obj in objects:
-            obj.select_set(False)
-        for obj in selected:
-            obj.select_set(True)
-        layer.objects.active = active
+        try:
+            for obj, was_selected, was_hidden in object_state:
+                obj.select_set(was_selected)
+                obj.hide_set(was_hidden)
+            for obj in selected:
+                obj.select_set(True)
+            layer.objects.active = active
+        finally:
+            for item, key, enabled in flags:
+                if getattr(item, key) != enabled:
+                    setattr(item, key, enabled)
+            layer.update()
     return filepath
 
 
