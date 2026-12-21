@@ -101,7 +101,7 @@ function M.mount(cv, onChange, onDone)
 		requested.w = tonumber(b.WeightLbs or b.weight) or requested.w
 		st.bodyType = b.BodyType or b.bodyType or st.bodyType
 		local at = b.PotentialAttributes or b.Attributes or b.stats
-		st.hairIdx = table.find(hairs,profile.Hair) or st.hairIdx
+		st.hairIdx = table.find(hairs,profile.Hair=="" and "NONE" or profile.Hair) or st.hairIdx
 		st.lookPage = nil
 		for i,sk in ipairs(D.SKINS) do
 			if sk.n==profile.SkinToneName then st.skinIdx=i end

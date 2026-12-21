@@ -15,7 +15,7 @@ function M.getHairNames()
 		for _, ch in ipairs(hf:GetChildren()) do table.insert(out, ch.Name) end
 	end
 	table.sort(out)
-	if #out == 0 then out[1] = "NONE" end
+	if not table.find(out,"NONE") then table.insert(out,"NONE") end
 	return out
 end
 
@@ -78,7 +78,7 @@ function M.renderStep4(host, st, det, hairs, sync, emit, render)
 			UI.T.stroke(swatch,C.borderStrong)
 		end
 		if hair and not on then UI.gradient(b,Color3.fromHex("#435168"),C.bgCharcoal,90) end
-		local preview = hair and Preview.thumbnail(b,op,D.HAIR_COLORS[st.hairColIdx])
+		local preview = hair and op~="NONE" and Preview.thumbnail(b,op,D.HAIR_COLORS[st.hairColIdx])
 		local inset = hair and (preview and pitch-36 or 0) or 48
 		UI.text(b,name,V(8,inset),U(1,-16,1,-inset),14,
 			on and C.greenBright or C.textPrimary,"Label",Enum.TextXAlignment.Center)
@@ -127,7 +127,10 @@ function M.applyLookToModel(rig: Instance?, sc: Color3, hn: string, hc: Color3, 
 	if sM and sM:IsA("ModuleScript") then local ok, u = pcall(require, sM); if ok and u and u.SetSkinTone then pcall(u.SetSkinTone, rig, sc, true) end
 	else for _, c in ipairs(rig:GetChildren()) do if c:IsA("BodyColors") then c:Destroy() elseif c:IsA("BasePart") and SKIN[c.Name] and c:GetAttribute("GDGarmentCovered") ~= true then c.Color = sc; c.Material = Enum.Material.SmoothPlastic end end end
 	for _, d in ipairs(rig:GetDescendants()) do if d:IsA("BasePart") and string.find(string.lower(d.Name), "brow", 1, true) then d.Color = bc; d.Material = Enum.Material.SmoothPlastic end end
-	if hM and hM:IsA("ModuleScript") and hn ~= "NONE" then local ok, h = pcall(require, hM); if ok and h and h.EquipHair then pcall(h.EquipHair, rig, hn, hc) end end
+	if hM and hM:IsA("ModuleScript") then
+		local ok, h = pcall(require, hM)
+		if ok and h and h.EquipHair then pcall(h.EquipHair, rig, hn, hc) end
+	end
 end
 
 function M.fireLookRemotes(sn: string, sc: Color3, hn: string, hc: Color3)
