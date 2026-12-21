@@ -49,7 +49,8 @@ function M.renderStep5(host, st, det, caps, pts, badges, emit, render)
 	local page = math.ceil((st.item or 1)/count)
 	local startIndex = (page-1)*count
 	if pages>1 then
-		available -= th+9
+		-- Let the host scroll rather than placing the pager over the minimum-height row.
+		available = math.max(minPitch,available-th-9)
 		UI.pager(host,listY+available+5,th,page,pages,function(value)
 			st.item,st.badgePage = (value-1)*count+1,1
 			render()
