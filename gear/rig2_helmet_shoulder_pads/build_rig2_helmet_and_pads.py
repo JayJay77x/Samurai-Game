@@ -243,21 +243,24 @@ class Equipment:
 
     def surface(self, obj, thickness, subdiv):
         if subdiv:
-            obj.modifiers.new("Sculpt contour", "SUBSURF").levels = subdiv
+            contour = obj.modifiers.new("Sculpt contour", "SUBSURF")
+            contour.levels = contour.render_levels = subdiv
+        rim = obj.vertex_groups.new(name="Molded rim")
         wall = obj.modifiers.new("Molded wall", "SOLIDIFY")
         wall.thickness = thickness * min(self.scale)
         wall.offset = 0
-        self.bevel(obj, thickness * 0.31)
-
-    def bevel(self, obj, width):
+        wall.rim_vertex_group = rim.name
         bevel = obj.modifiers.new("Soft edges", "BEVEL")
-        bevel.width = width * min(self.scale)
-        bevel.segments = 3
+        bevel.limit_method = "VGROUP"
+        bevel.vertex_group = rim.name
+        bevel.width = thickness * 0.31 * min(self.scale)
+        bevel.segments = 1
 
     def tube(self, name, points, radius, finish, *, loop=False, mesh=False):
         data = bpy.data.curves.new(name, "CURVE")
         data.dimensions = "3D"
-        data.resolution_u = 12
+        spans = len(points) if loop else len(points) - 1
+        data.resolution_u = min(12, max(1, 480 // spans))
         data.bevel_depth = radius * min(self.scale)
         data.bevel_resolution = 4
         data.use_fill_caps = True
@@ -316,7 +319,7 @@ class Equipment:
 
 
 def helmet(e):
-    segments, rings = 80, 22
+    segments, rings = 44, 11
 
     def shell(u, v, inset=0):
         theta = v * tau
@@ -331,10 +334,11 @@ def helmet(e):
                 (1.14 - inset - groove) * cos(angle) + 0.21)
 
     def apertures(i, j):
-        side = min(abs(j + 0.5 - 20), abs(j + 0.5 - 60))
-        vent = min(abs(j + 0.5 - c) for c in (24, 29, 51, 56))
-        return ((i - 18.0) ** 2 / 3.5**2 + side**2 / 2.8**2 < 1
-                or (9 <= i <= 10 and vent < 1.6))
+        u, v = (i + 0.5) / rings, (j + 0.5) / segments
+        side = min(abs(v - 0.25), abs(v - 0.75))
+        vent = min(abs(v - center) for center in (0.30, 0.3625, 0.6375, 0.70))
+        return ((u - 18.5 / 22) ** 2 / (3.5 / 22)**2 + (side / 0.035)**2 < 1
+                or (0.40 < u <= 0.50 and vent < 0.02))
 
     verts = [shell(0, 0)] + [shell(i / rings, j / segments)
                             for i in range(1, rings + 1) for j in range(segments)]
@@ -345,7 +349,7 @@ def helmet(e):
     faces = [(0, idx(1, j + 1), idx(1, j)) for j in range(segments)]
     faces.extend((idx(i, j), idx(i, j + 1), idx(i + 1, j + 1), idx(i + 1, j))
                  for i in range(1, rings) for j in range(segments) if not apertures(i, j))
-    e.surface(e.mesh("Sculpted vented polycarbonate shell", verts, faces, "shell"), 0.078, 2)
+    e.surface(e.mesh("Sculpted vented polycarbonate shell", verts, faces, "shell"), 0.078, 1)
     e.tube("Crown flex seam", [shell(u, v, -0.006) for u, v in
                               [(0.72, 0.953), (0.51, 0.927), (0.27, 0.901), (0.15, 0.0),
                                (0.27, 0.099), (0.51, 0.073), (0.72, 0.047), (0.80, 0)]],
@@ -417,7 +421,7 @@ def shoulder_pads(e, fit):
                     (1.19 - 0.19 * v - inset + rib) * sin(theta),
                     (1.08 - inset + rib) * cos(theta) - 0.45 * abs(2 * u - 1)**1.8 + 0.06 * v)
 
-        e.skin(side + " corrugated hard-shell arch", 72, 14, arch, "arch", 0.065, subdiv=1)
+        e.skin(side + " corrugated hard-shell arch", 72, 12, arch, "arch", 0.065, subdiv=1)
         e.skin(side + " perforated mesh cushion", 40, 20,
                lambda u, v: arch(u, v, 0.105), "foam", 0.115, subdiv=1,
                skip=lambda i, j: 2 < i < 37 and 2 < j < 17 and i % 4 == 0 and j % 4 == 0)
