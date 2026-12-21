@@ -17,7 +17,7 @@ function M.renderStep6(host, st, det, pts, hairName, badges, render)
 		{"PLAY STYLE",st.style.name},
 		{"BODY",UI.ft(st.h).."   /   "..st.w.." LB   /   "..UI.ft(st.ws).." REACH   /   "..st.bodyType},
 		{"LOOK",D.SKINS[st.skinIdx].n.."   /   "..hairName:gsub("(%l)(%u)","%1 %2")},
-		{"RATINGS",pts.spent.." POINTS"..(badges.counts.Total and "   /   "..badges.counts.Total.." BADGES" or "")},
+		{"RATINGS",pts.spent.." POINTS"..(badges.counts.Total and "   /   "..badges.counts.Total.." POTENTIAL BADGES" or "")},
 	}
 	local pitch = math.clamp(math.floor((st.listHeight-132)/5),st.mobile and 61 or 58,85)
 	for i,r in ipairs(rows) do

@@ -11,7 +11,14 @@ local function cfgMod(name: string): any
 	return nil
 end
 
-function M.rules() return cfgMod("BuilderRules") end
+function M.rules()
+	local cfg = RS:FindFirstChild("Config")
+	for _,name in ipairs({"Positions","BadgeConfig","BuilderConfig"}) do
+		assert(cfg and cfg:FindFirstChild(name),"Missing "..name)
+	end
+	return assert(cfgMod("BuilderRules"),"Missing builder rules")
+end
+function M.badges() return cfgMod("BadgeConfig") end
 function M.positions() return cfgMod("Positions") end
 
 function M.wingspanRange(posId,h)

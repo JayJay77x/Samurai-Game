@@ -39,11 +39,11 @@ function M.renderStep1(host,st,det,emit,render)
 end
 
 function M.renderStep2(host,st,det,emit,render)
-	local pitch = math.clamp(math.floor((st.listHeight-90)/#D.STYLES),84,136)
-	for i,opt in ipairs(D.STYLES) do
+	local pitch = math.clamp(math.floor((st.listHeight-90)/#st.styles),84,136)
+	for i,opt in ipairs(st.styles) do
 		local on = st.style==opt
 		local b = UI.card(host,opt.key,V(3,3+(i-1)*pitch),U(1,-10,0,pitch-11),on,function()
-			st.style = opt
+			st.styleKeys[st.pos.id] = opt.key
 			emit()
 			render()
 		end)
@@ -51,7 +51,7 @@ function M.renderStep2(host,st,det,emit,render)
 		UI.text(b,opt.name,U(0,86,0.17,0),U(1,-103,0.36,0),23,nil,"Display")
 		UI.text(b,opt.desc,U(0,87,0.55,0),U(1,-104,0.27,0),15,C.textSecondary)
 	end
-	local y = #D.STYLES*pitch+4
+	local y = #st.styles*pitch+4
 	UI.text(host,"SECOND POSITION   /   AUTO SPEND",V(6,y),U(1,-18,0,22),13,C.textSecondary)
 	local index = 0
 	for _,pos in ipairs(D.POS) do

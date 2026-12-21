@@ -12,25 +12,26 @@ local M = {}
 function M.mount(cv, onChange, onDone)
 	local hairs = S4.getHairNames()
 	local st = {
-		step=1, pos=D.POS[1], style=D.STYLES[1],
+		step=1, pos=D.POS[1], styleKeys={},
 		requested={}, h=nil, w=nil, ws=nil,
 		bodyType="Athletic", hand="RIGHT", lookTab="HAIR", skinIdx=4,
 		hairIdx=table.find(hairs,"DreadsFreeformLocs") or 1,
-		hairColIdx=1, browIdx=1, zoom="FACE", stats={}, saving=false,
+		hairColIdx=1, browIdx=1, zoom="FACE", stats={}, ratings={}, saving=false,
 	}
-	for _,cat in ipairs(UI.categories) do
-		for _,it in ipairs(cat.items) do st.stats[it.k] = 25 end
-	end
-	local original = table.clone(st.stats)
+	local original = {}
 	local body, ft = cv.Body, cv.CreatorFooter
 	local host, dc, vp = body.StepHost, body.DetailCard, body.CenterStage.ProfileViewport
 	local det = {cat=dc.CategoryTag, tit=dc.DetailTitle, desc=dc.DetailDesc, body=dc.DetailBody}
 	local layout, syncStage = Layout.bind(cv), R.bindStageVis(cv)
 
 	local function evaluate()
+		local positions,rules = R.positions(),R.rules()
+		UI.configure(positions,rules)
+		D.resolveStyle(st,positions)
+		st.target = rules.TARGET_POTENTIAL_OVR
 		S3.normalize(st)
 		local caps = R.getCaps(st)
-		for k,v in pairs(st.stats) do st.stats[k] = math.clamp(v,25,caps[k]) end
+		Spend.normalize(st,positions,rules,caps)
 		return caps, R.calcPoints(st,caps), R.calcBadges(st,caps)
 	end
 
@@ -93,7 +94,7 @@ function M.mount(cv, onChange, onDone)
 		local b = profile.ActiveBuild or profile.build or profile
 		if type(b)~="table" then return end
 		for _,p in ipairs(D.POS) do if p.id==(b.Position or b.pos) then st.pos=p end end
-		for _,s in ipairs(D.STYLES) do if s.key==b.Build or s.name==b.style then st.style=s end end
+		if type(b.Build or b.style)=="string" then st.styleKeys[st.pos.id]=b.Build or b.style end
 		local requested = st.requested
 		requested.h = tonumber(b.HeightInches or b.height) or requested.h
 		requested.ws = tonumber(b.WingspanInches or b.wingspan) or requested.ws
@@ -114,11 +115,12 @@ function M.mount(cv, onChange, onDone)
 		end
 		look(rig)
 		if type(at)=="table" then
+			original = {}
 			for k,v in pairs(at) do
 				local value = tonumber(v)
-				if st.stats[k] and value then st.stats[k]=math.floor(value) end
+				if value then original[k]=math.floor(value) end
 			end
-			original = table.clone(st.stats)
+			st.ratings = table.clone(original)
 		end
 		render()
 		emit()
@@ -134,11 +136,11 @@ function M.mount(cv, onChange, onDone)
 		st.err = nil
 		if step == 6 then
 			local _,pts = evaluate()
-			if not Spend.valid(pts) or pts.potentialOVR < 99 then
-				step, st.err = 5, Spend.valid(pts) and "Reach 99 POT" or "Over budget"
+			if not Spend.valid(pts) or pts.potentialOVR < st.target then
+				step, st.err = 5, Spend.valid(pts) and "Reach "..st.target.." POT" or "Over budget"
 			end
 		end
-		st.step = step
+		st.step,st.allBadges = step,false
 		render()
 	end
 	for i=1,6 do cv.StepBar["Step_"..i].Activated:Connect(function() go(i) end) end
@@ -149,7 +151,7 @@ function M.mount(cv, onChange, onDone)
 		render()
 	end)
 	ft.ResetBtn.Activated:Connect(function()
-		st.stats, st.err = table.clone(original), nil
+		st.ratings, st.err = table.clone(original), nil
 		emit()
 		render()
 	end)
@@ -160,12 +162,18 @@ function M.mount(cv, onChange, onDone)
 		if st.saving or st.blocked then return end
 		if st.step<6 then go(st.step+1); return end
 		local _,pts = evaluate()
-		if not Spend.valid(pts) or pts.potentialOVR < 99 then go(5); return end
+		if not Spend.valid(pts) or pts.potentialOVR < st.target then go(5); return end
 		local rf = RS:FindFirstChild("SavePlayerProfile")
 		if not (rf and rf:IsA("RemoteFunction")) then st.err="Save unavailable"; render(); return end
 		st.saving, st.err = true, nil
 		render()
 		local p = patch()
+		local checked,valid,reason = pcall(R.rules().ValidateBuild,p.ActiveBuild)
+		if not checked or not valid then
+			st.saving,st.err = false,reason or "Could not validate build"
+			render()
+			return
+		end
 		local ok,res = pcall(rf.InvokeServer,rf,p)
 		st.saving = false
 		if ok and type(res)=="table" and res.ok and (res.saved or res.hasBuild) then

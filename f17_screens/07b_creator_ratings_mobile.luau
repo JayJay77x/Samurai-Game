@@ -6,42 +6,68 @@ local R = require(script.Parent:WaitForChild("CreatorRules"))
 local U, V, C = UDim2.new, UDim2.fromOffset, UI.C
 local M = {}
 
-local help = {
-	Speed = "Pull away in open space or chase down a runner.",
-	Acceleration = "Reach top speed sooner after the snap or a cut.",
-	Agility = "Plant and turn quickly when a route breaks.",
-	Strength = "Hold your ground through blocks and contact.",
-	Jumping = "Get above a defender for a high pass.",
-	Stamina = "Keep your burst late in a long drive.",
-	Awareness = "Read the play and react to developing threats.",
-	ShortAccuracy = "Hit quick slants and checkdowns in stride.",
-	MediumAccuracy = "Place the ball between coverage on intermediate routes.",
-	DeepAccuracy = "Lead receivers downfield on long throws.",
-	ThrowPower = "Drive the ball farther and into tighter windows.",
-	ThrowOnRun = "Keep passes on target when rolling out of the pocket.",
-	Catching = "Secure the pass before turning upfield.",
-	CatchInTraffic = "Hang on to the ball with a defender closing in.",
-	RouteRunning = "Create separation with sharper route breaks.",
-	Release = "Beat press coverage at the line of scrimmage.",
-	Carrying = "Protect the ball when a tackler makes contact.",
-	ChangeOfDirection = "Cut back into a lane without losing momentum.",
-	BreakTackle = "Stay on your feet through the first hit.",
-	ManCoverage = "Stay on a receiver through changes of direction.",
-	ZoneCoverage = "Close on throws into your area of the field.",
-	Press = "Disrupt a receiver's release at the line.",
-	Tackling = "Wrap up the ball carrier in the open field.",
-	HitPower = "Deliver stronger contact when you meet the runner.",
-}
+local function sortedBadges(badges,cfg,it,cat)
+	local list = table.clone(badges.eligible)
+	local function priority(b)
+		local gate = cfg.Get(b.id).gate
+		if gate and gate[it.k] then return 1 end
+		return b.category==cat.bKey and 2 or 3
+	end
+	table.sort(list,function(a,b)
+		if priority(a)==priority(b) then return a.label<b.label end
+		return priority(a)<priority(b)
+	end)
+	return list
+end
 
-function M.show(det, st, it, cat, caps, pts, badges, render)
-	local p = UI.detail(det,cat.id,string.upper(it.lbl),help[it.k],cat.accent)
-	local limit, val = caps[it.k], st.stats[it.k]
-	local note = UI.box(p,"Ceiling",V(0,0),U(1,-6,0,80),C.goldWash,10)
-	UI.text(note,"WHY IS "..limit.." THE MAX?",V(12,6),U(1,-24,0,18),13,C.gold)
-	local diff = limit - (R.getCaps(st.baseline)[it.k])
-	local reason = diff == 0 and "at the standard frame cap" or string.format("%+d from the standard frame",diff)
-	UI.text(note,string.format("%s  /  %s  /  %d lb\n%s is %s.",st.pos.id,UI.ft(st.h),st.w,it.lbl,reason),
-		V(12,24),U(1,-24,0,51),13,C.textSecondary,"Body")
+local function requirements(req,mult)
+	local labels = {}
+	for stat,base in pairs(req) do
+		local name = stat:gsub("(%l)(%u)","%1 %2")
+		table.insert(labels,math.ceil(base*mult).." "..name)
+	end
+	table.sort(labels)
+	return table.concat(labels," + ")
+end
+
+local function badgePanel(p,y,st,list,cfg,caps,render)
+	local page = math.clamp(st.badgePage or 1,1,#list)
+	local badge = list[page]
+	local def = cfg.Get(badge.id)
+	local gates = {}
+	for key,minimum in pairs(def.gate or {}) do
+		local label = R.positions().AttributeMeta[key].name.." "..minimum
+		if minimum>caps[key] then label ..= " (above cap)" end
+		table.insert(gates,label)
+	end
+	local gate = #gates>0 and table.concat(gates," + ") or "No rating gate"
+	local mobile = st.mobile
+	local h = mobile and math.clamp(math.floor((st.listHeight-145)/#cfg.TierNames),28,42) or 30
+	local line = UI.box(p,"Badge",V(2,y),U(1,-8,0,85+h*#cfg.TierNames),C.bgGraphite,10)
+	UI.text(line,string.upper(badge.label),V(12,4),U(0.7,-14,0,25),19,C.textPrimary,"Display")
+	UI.text(line,badge.eligible and "POTENTIAL" or "LOCKED",U(0.7,0,0,5),U(0.3,-12,0,22),12,
+		badge.eligible and C.greenBright or C.textMuted,"Label",Enum.TextXAlignment.Right)
+	UI.text(line,def.description,V(12,28),U(1,-24,0,19),14,C.textSecondary)
+	UI.text(line,gate.."   /   CAREER REQUIREMENTS",V(12,50),U(1,-24,0,22),12,C.gold)
+	for i,tier in ipairs(cfg.TierNames) do
+		local row = UI.box(line,tier,V(8,76+(i-1)*h),U(1,-16,0,h-3),C.bgCharcoal,5)
+		UI.text(row,tier,V(7,0),U(0.30,-9,1,0),13)
+		UI.text(row,requirements(def.req,cfg.TierMult[i]),U(0.30,2,0,0),U(0.51,-4,1,0),13,C.textSecondary)
+		UI.text(row,string.format("%.2f×",cfg.PerkValues[i]),U(0.81,0,0,0),U(0.19,-7,1,0),14,C.gold,"Label",Enum.TextXAlignment.Right)
+	end
+	local bottom = y+90+h*#cfg.TierNames
+	UI.pager(p,bottom,mobile and 48 or 34,page,#list,function(value)
+		st.badgePage = value
+		render()
+	end)
+end
+
+function M.show(host,det,st,it,cat,caps,pts,badges,render)
+	local p = UI.detail(det,cat.id,string.upper(it.lbl),it.desc,cat.accent)
+	local limit,val = caps[it.k],st.stats[it.k]
+	local diff = limit - R.getCaps(st.baseline)[it.k]
+	local reason = diff==0 and "Standard frame" or string.format("%+d vs. standard frame",diff)
+	UI.text(p,st.pos.id.."   /   MAX "..limit.."   /   "..reason,V(2,0),U(1,-8,0,19),13,C.textSecondary)
 	local cost = "At maximum"
 	if val < limit then
 		local trial = table.clone(st)
@@ -56,30 +82,33 @@ function M.show(det, st, it, cat, caps, pts, badges, render)
 			cost = "Upgrade unavailable"
 		end
 	end
-	UI.text(p,cost,V(2,84),U(1,-6,0,26),14,C.gold)
-	local counts = badges.counts
-	if badges.unavailable then
-		UI.text(p,"Badge data unavailable",V(2,116),U(1,-6,0,22),13,C.textMuted)
+	UI.text(p,cost,V(2,19),U(1,-6,0,21),14,C.gold)
+	local cfg = R.badges()
+	if not cfg or not badges.eligible or #badges.eligible==0 then
+		UI.text(p,badges.eligible and "No badges for position" or "Badge data unavailable",V(2,42),U(1,-6,0,22),13,C.textMuted)
 		return
 	end
-	local total = counts.Total or "—"
-	UI.text(p,"POTENTIAL BADGES  /  "..total,V(2,116),U(1,-6,0,22),13,C.textSecondary)
-	local y = 146
-	for _, c in ipairs(UI.categories) do
-		if st.allBadges or c == cat then
-			local line = UI.box(p,c.id,V(0,y),U(1,-6,0,42),C.bgGraphite,9)
-			UI.box(line,"Accent",V(12,15),V(12,12),c.accent,6)
-			UI.text(line,c.id,V(34,0),U(1,-100,1,0),13)
-			UI.text(line,counts[c.bKey] or "—",U(1,-62,0,0),U(0,48,1,0),21,C.gold,"Display",Enum.TextXAlignment.Right)
-			y += 48
+	local list = sortedBadges(badges,cfg,it,cat)
+	local summary = badges.counts.Total.." / "..#list.." POTENTIAL BADGES"
+	if st.mobile then
+		local title = st.allBadges and "BACK TO RATINGS" or summary.."   ›"
+		UI.pill(p,title,V(2,42),U(1,-8,0,44),true,function()
+			st.allBadges = not st.allBadges
+			host.CanvasPosition = Vector2.zero
+			render()
+		end,14)
+		if st.allBadges then
+			badgePanel(host,3,st,list,cfg,caps,render)
+			return true
 		end
+		if st.detailHeight>=115 then
+			UI.text(p,list[1].label,V(2,91),U(1,-8,0,24),17,C.textPrimary,"Display")
+		end
+	else
+		UI.text(p,summary.."    /    TIER PERKS",V(2,44),U(1,-6,0,21),13,C.textSecondary)
+		badgePanel(p,70,st,list,cfg,caps,render)
 	end
-	UI.pill(p,st.allBadges and "Selected group" or "All groups",V(1,y+3),U(1,-8,0,st.mobile and 54 or 38),false,function()
-		st.allBadges = not st.allBadges
-		render()
-	end,14)
 end
-
 return M
 ]=]
 

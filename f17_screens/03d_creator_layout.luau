@@ -47,7 +47,8 @@ function M.bind(cv)
 		local bh = math.max(h-top-bottom,110)
 		local split = math.floor(math.min(bh*0.43,bh-(ratings and 242 or 160)))
 		local compactLook = mobile and st.step==4 and not st.blocked
-		if compactLook then split = math.max(292,split)
+		if ratings and mobile then split = math.max(233,split)
+		elseif compactLook then split = math.max(292,split)
 		elseif mobile and not ratings and bh>=755 then split = math.max(320,split) end
 		local page = pages[st.step]
 		smallTitle.Visible, smallTitle.Text = mobile, UI.T.italic(page[1])

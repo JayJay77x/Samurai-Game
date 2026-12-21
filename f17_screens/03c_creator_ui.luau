@@ -8,9 +8,23 @@ local U, V, H = UDim2.new, UDim2.fromOffset, Color3.fromHex
 local C = T.Color
 local UI = {C = C, T = T}
 local accents = {C.catAthletics, C.catPassing, C.catReceiving, C.catBallCarrier, C.catDefense}
-UI.categories = {{id = "ATHLETICS", bKey = "Physicals", items = D.PHYSICALS}}
-for _, cat in ipairs(D.SKILL_CATS) do table.insert(UI.categories, cat) end
-for i, cat in ipairs(UI.categories) do cat.accent = accents[i] end
+function UI.configure(positions,rules)
+	if UI.categories then return end
+	local categories = {}
+	for i,name in ipairs(positions.Categories) do
+		local items = {}
+		for _,key in ipairs(positions.AttributesForCategory(name)) do
+			local meta = positions.AttributeMeta[key]
+			table.insert(items,{k=key,lbl=meta.name,desc=meta.desc})
+		end
+		table.insert(categories,{
+			id=string.upper(name),bKey=name=="Athletics" and "Physicals" or name,
+			items=items,accent=accents[i],
+		})
+	end
+	UI.maximum = assert(rules.MAX_ATTR)
+	UI.categories = categories
+end
 
 function UI.text(p, str, pos, size, px, color, style, align)
 	local display = style == "Display"
@@ -66,7 +80,7 @@ end
 function UI.bar(p, pos, size, frac, color, cap)
 	local track = UI.box(p, "Track", pos, size, H("#343B46"), 6)
 	UI.box(track, "Fill", V(0,0), U(math.clamp(frac,0,1),0,1,0), color, 6)
-	if cap then UI.box(track,"Cap",U(cap/99,-1,0,-2),U(0,2,1,4),C.gold,1) end
+	if cap then UI.box(track,"Cap",U(cap/UI.maximum,-1,0,-2),U(0,2,1,4),C.gold,1) end
 	return track
 end
 
@@ -106,7 +120,7 @@ function UI.bars(p, values, rowH)
 		local y = (i-1)*rowH
 		UI.text(p, cat.id, V(0,y), U(1,-48,0,24), 13, C.textSecondary)
 		UI.text(p, values[i], U(1,-46,0,y), V(40,24), 20, nil, "Display", Enum.TextXAlignment.Right)
-		UI.bar(p, V(0,y+math.min(27,rowH-8)), U(1,-6,0,rowH<40 and 5 or 7), values[i]/99, cat.accent)
+		UI.bar(p, V(0,y+math.min(27,rowH-8)), U(1,-6,0,rowH<40 and 5 or 7), values[i]/UI.maximum, cat.accent)
 	end
 end
 

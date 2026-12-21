@@ -3,7 +3,6 @@ local mods = game:GetService("StarterGui"):WaitForChild("GridironUI"):WaitForChi
 local src = [=[
 local P = script.Parent
 local UI = require(P:WaitForChild("CreatorUI"))
-local D = require(P:WaitForChild("CreatorData"))
 local R = require(P:WaitForChild("CreatorRules"))
 local U, V, C = UDim2.new, UDim2.fromOffset, UI.C
 local M = {}
@@ -66,7 +65,7 @@ function M.renderStep3(host, st, det, emit, render)
 	slider(1,"h","HEIGHT",height[1],height[2],1,UI.ft,"Reach vs. speed")
 	slider(2,"w","WEIGHT",weight[1],weight[2],5,function(n) return n.." LB" end,"Power vs. burst")
 	slider(3,"ws","WINGSPAN",ws.min,ws.max,1,UI.ft,"Catch radius")
-	choices(4,"bodyType","BODY TYPE",D.BODY_TYPES)
+	choices(4,"bodyType","BODY TYPE",R.rules().BODY_TYPES)
 	choices(5,"hand","THROWING HAND",{"LEFT","RIGHT"})
 
 	local caps, base = R.getCaps(st), R.getCaps(st.baseline)
