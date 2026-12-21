@@ -1,7 +1,7 @@
 -- Edit mode: install GridironUIModules.CreatorLogic.
 local mods = game:GetService("StarterGui"):WaitForChild("GridironUI"):WaitForChild("GridironUIModules")
 local src = [=[
-local PL, RS = game:GetService("Players"), game:GetService("ReplicatedStorage")
+local RS = game:GetService("ReplicatedStorage")
 local function load(name) return require(script.Parent:WaitForChild(name)) end
 local D, R, UI = load("CreatorData"), load("CreatorRules"), load("CreatorUI")
 local S12, S3, S4 = load("CreatorSteps12"), load("CreatorStep3"), load("CreatorStep4")
@@ -62,7 +62,6 @@ function M.mount(cv, onChange, onDone)
 		local stage = workspace:FindFirstChild("GridironShowcaseStage")
 		look(rig)
 		look(stage and stage:FindFirstChild("ShowcaseRig"))
-		look(PL.LocalPlayer.Character)
 		local skin = D.SKINS[st.skinIdx]
 		S4.fireLookRemotes(skin.n,skin.c,hairs[st.hairIdx],D.HAIR_COLORS[st.hairColIdx])
 		syncStage()
