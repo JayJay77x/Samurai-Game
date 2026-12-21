@@ -472,13 +472,23 @@ def shoulder_pads(e, fit):
 
 
 def clear_gear(scene):
-    old = scene.collection.children.get(COLLECTION)
-    if not old:
-        return
-    data_blocks = [(obj.type, obj.data) for obj in old.objects if obj.data]
-    for obj in list(old.objects):
-        bpy.data.objects.remove(obj, do_unlink=True)
-    bpy.data.collections.remove(old)
+    scene_children = scene.collection.children
+    old_collections = [col for col in scene_children
+                       if re.fullmatch(rf"{COLLECTION}(?:\.\d{{3,}})?", col.name)]
+    released = set()
+    for old in old_collections:
+        scene_children.unlink(old)
+        if not old.users:
+            released.update(old.objects)
+            bpy.data.collections.remove(old)
+
+    data_blocks = set()
+    while unused := {obj for obj in released if not obj.users}:
+        released -= unused
+        for obj in unused:
+            if obj.type in {"MESH", "CURVE"}:
+                data_blocks.add((obj.type, obj.data))
+            bpy.data.objects.remove(obj)
     for kind, data in data_blocks:
         if not data.users:
             (bpy.data.meshes if kind == "MESH" else bpy.data.curves).remove(data)
