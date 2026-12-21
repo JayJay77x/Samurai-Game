@@ -20,7 +20,7 @@ def inspection_window(scene):
     if bpy.app.background or not bpy.context.window:
         raise RuntimeError("Run inspection from the Text Editor in a visible Blender window.")
     previous = {window.as_pointer() for window in wm.windows}
-    if bpy.ops.wm.window_new() != {"FINISHED"}:
+    if bpy.ops.wm.window_new_main() != {"FINISHED"}:
         raise RuntimeError("Blender could not open an inspection window.")
     window = next((item for item in wm.windows if item.as_pointer() not in previous), None)
     if window is None:
