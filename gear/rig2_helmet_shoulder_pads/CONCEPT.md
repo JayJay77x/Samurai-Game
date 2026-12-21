@@ -19,6 +19,27 @@ The helmet root is at head center; line it up to the resulting `Head.HatAttachme
 
 ## Run in Jayden’s open Blender 5.2 window
 
+### V5 helmet review (current master)
+
+V5 revises the V4 helmet with a raised flex panel, recessed side vents, tapered through-ports, a closer double-brow cage, clear mounts, fitted straps and a vented chin cup. It builds only the helmet, in a separate `Gridiron_Rig2_Helmet_V5` collection. Hide earlier helmet collections before reviewing. V5 uses a measured neutral scene mesh named `Head` when available (preferring the named Rig 2 hierarchy); otherwise it uses the 1.180-stud head and torso-relative center above. Clearances in the script target a nominal rounded head, not a verified fit on the StarterCharacter or ShowcaseRig.
+
+Copy [the V5 staged source](build_rig2_helmet_v5_staged.py) to Jayden’s PC, then send these commands through local MCP to the Python Console in the open Blender window, in Object Mode. Keep the namespace between calls:
+
+```python
+v5 = {"__name__": "gridiron_v5"}; exec(compile(open(r"C:\Gridiron\build_rig2_helmet_v5_staged.py", encoding="utf-8").read(), "build_rig2_helmet_v5_staged.py", "exec"), v5)
+v5["build_stage"](1)  # Sculpted shell and apertures
+v5["build_stage"](2)  # Continuous cage and inset struts
+v5["build_stage"](3)  # Clear clamps, brow plate, buckles and release tabs
+v5["build_stage"](4)  # Textured liner and rubber edge
+v5["build_stage"](5)  # Chin cup and four straps
+```
+
+Run `v5["build_all_staged"]()` to rebuild only V5 in one call. To recolor, use `v5["build_all_staged"](colorway="gridiron_green_gold")` or `colorway="stealth_black_gold"`. Stage runs report evaluated triangle counts. Compare front, side, rear and three-quarter views against the reference and check the head and eye opening on the actual rig before approval.
+
+The build does not export. Only after approval, call `v5["export_helmet"](r"C:\Gridiron\Exports")` separately for `Gridiron_Rig2_Helmet_V5.fbx`. Bake or reauthor the procedural appearance for Roblox; the FBX does not carry it.
+
+### Original helmet and shoulder pads study
+
 Copy the source to the path below (or replace it with its actual path) and send this Python one-liner through local MCP, in Object Mode:
 
 ```python
