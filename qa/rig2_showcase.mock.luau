@@ -5,13 +5,14 @@ local roblox = require("@lune/roblox")
 local serde = require("@lune/serde")
 
 local path = "f11/stage/"
-local runtime
+local placement, runtime
 for _, name in ipairs({
 	"06_showcase_rig_and_camera_markers.luau",
 	"08_showcase_camera_client.luau",
 	"09_rig2_showcase_stance.luau",
 }) do
 	local source = fs.readFile(path .. name)
+	if name:sub(1, 2) == "06" then placement = source end
 	assert(#source < 8000 and not source:find("\r", 1, true), name .. ": expected LF and <8,000 bytes")
 	luau.compile(source)
 	local embedded, count = source:match("%.Source = %[(=*)%["), 0
@@ -41,6 +42,61 @@ local function node(class, parent, name)
 	function object:GetAttribute(attribute) return self[attribute] end
 	return object
 end
+
+local function checkStarterFallback()
+	local editWorld, starterPlayer, storage = node("Workspace"), node("StarterPlayer"), node("ServerStorage")
+	local editStage = node("Model", editWorld, "GridironShowcaseStage")
+	local markers = node("Folder", editStage, "CameraMarkers")
+	function markers:ClearAllChildren() end
+	local initial = node("Model", editStage, "ShowcaseRig")
+	local function destroy(model)
+		assert(editStage.entries.ShowcaseRig == model)
+		editStage.entries.ShowcaseRig = nil
+		model.destroyed = true
+	end
+	initial.Destroy = destroy
+	local starter = node("Model", starterPlayer, "StarterCharacter")
+	starter.Archivable = false
+	function starter:GetFullName() return "StarterPlayer.StarterCharacter" end
+	function starter:Clone()
+		assert(self.Archivable and not self.destroyed)
+		local clone = node("Model")
+		local pivot = CFrame.identity
+		function clone:SetAttribute(key, val) self[key] = val end
+		function clone:FindFirstChildOfClass() return nil end
+		function clone:GetBoundingBox() return pivot, V(1, 5.369, 1) end
+		function clone:GetPivot() return pivot end
+		function clone:PivotTo(cf) pivot = cf end
+		clone.Destroy = destroy
+		return setmetatable(clone, {
+			__newindex = function(model, key, value)
+				rawset(model, key, value)
+				if key == "Parent" then value.entries[model.Name] = model end
+			end,
+		})
+	end
+	local services = {
+		RunService = { IsRunning = function() return false end },
+		StarterPlayer = starterPlayer,
+		ServerStorage = storage,
+	}
+	local install = luau.load(assert(placement), { environment = {
+		game = { PlaceId = 113912396823399, GetService = function(_, name) return assert(services[name]) end },
+		workspace = editWorld,
+		CFrame = CFrame,
+		Vector3 = roblox.Vector3,
+		Instance = { new = function() return { SetAttribute = function() end } end },
+	} })
+	install()
+	local clone = assert(editStage:FindFirstChild("ShowcaseRig"))
+	assert(clone.Rig2Showcase and initial.destroyed and not starter.Archivable)
+	install()
+	local replacement = assert(editStage:FindFirstChild("ShowcaseRig"))
+	assert(replacement.Rig2Showcase and clone.destroyed and replacement ~= clone)
+	assert(starterPlayer:FindFirstChild("StarterCharacter") == starter and not starter.Archivable)
+	print("StarterCharacter-only Edit mode: installed and replaced tagged ShowcaseRig")
+end
+checkStarterFallback()
 
 local workspace = node("Workspace")
 local stage = node("Model", workspace, "GridironShowcaseStage")

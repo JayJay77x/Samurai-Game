@@ -28,17 +28,15 @@ local standPoint = stage:FindFirstChild("RigStandPoint")
 local standCF = standPoint and standPoint.CFrame or (CFrame.new(ORIGIN) * CFrame.Angles(0, math.rad(-8), 0))
 
 local oldRig = stage:FindFirstChild("ShowcaseRig")
-if oldRig then
-	oldRig:Destroy()
-end
-
 local rigName = "football player rig 2"
 local stash = ServerStorage:FindFirstChild("GridironRigSource")
-local archived = stash and stash:FindFirstChild(rigName)
-local starter = StarterPlayer:FindFirstChild("StarterCharacter")
-local rig2 = workspace:FindFirstChild(rigName) or (archived and (starter or archived))
-if rig2 and not rig2:IsA("Model") then rig2 = nil end
-local sourceRig = rig2 or starter or (stash and stash:IsA("Model") and stash)
+local function findModel(parent, name)
+	local model = parent and parent:FindFirstChild(name)
+	return model and model:IsA("Model") and model or nil
+end
+local rig2 = findModel(workspace, rigName) or findModel(StarterPlayer, "StarterCharacter")
+	or findModel(stash, rigName)
+local sourceRig = rig2 or (stash and stash:IsA("Model") and stash)
 
 if sourceRig then
 	local archivable = sourceRig.Archivable
@@ -106,6 +104,7 @@ if sourceRig then
 	clone:PivotTo(clone:GetPivot() + Vector3.new(0, deltaY, 0))
 	clone:SetAttribute("GroundedTurfY", ORIGIN.Y + 0.02)
 	clone:SetAttribute("BasePivotY", clone:GetPivot().Position.Y)
+	if oldRig then oldRig:Destroy() end
 	clone.Parent = stage
 
 	print(string.format("[GridironBackdrop][06] Placed ShowcaseRig from %s (height=%.2f, grounded Y=%.2f).",
