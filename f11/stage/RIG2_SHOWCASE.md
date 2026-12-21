@@ -1,0 +1,7 @@
+# Football player rig 2 showcase
+
+On Gridiron (`113912396823399`), run the updated stage chunks **06**, **08** and **09** in that order in Studio Edit mode, after the existing stage and camera API are installed. Do this after any older chunk (such as `f17_screens/17_disable_harness_and_tune_backdrop.luau`) that replaces the stage mannequin.
+
+Chunk 06 selects the named Workspace model if present, otherwise the StarterCharacter from the rig-2 installer (identified by its archived original), or the archived original itself. Chunk 09 animates only that anchored showcase clone, never the playable character. The chest turns ±17° over a 5.6-second cycle while the hips and lower body stay fixed; the shoulders open, the elbows soften, and the head stays aligned with the chest to avoid a helmet sweep. The legacy camera keeps its existing view behavior but no longer pivots or replaces the tagged stage clone, which would move the cleats. Untagged fallback rigs keep the legacy behavior.
+
+From the repo root run `lune run qa/rig2_showcase.mock.luau` to compile the updated chunks and embedded scripts and check the loop. An optional file path exports the sampled transforms as JSON. The proxy uses the reported Head and LeftFoot measurements, mirrors RightFoot, and approximates the remaining parts and gear. In Studio, verify the two real cleat soles meet the turf and repeat the loop from front and three-quarter views with the actual shoulder pads and helmet installed.

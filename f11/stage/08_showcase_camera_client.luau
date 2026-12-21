@@ -98,6 +98,7 @@ local function syncShowcaseRig(sourceModel)
 	local src = sourceModel or player.Character or workspace:FindFirstChild("football player rig 2")
 	if not src then return end
 	local oldRig = stage:FindFirstChild("ShowcaseRig")
+	if oldRig and oldRig:GetAttribute("Rig2Showcase") then return end
 	if oldRig then oldRig:Destroy() end
 	local prevArch = src.Archivable
 	src.Archivable = true
@@ -225,7 +226,7 @@ RunService.RenderStepped:Connect(function(dt)
 		yawVel *= math.clamp(1 - dt * 6, 0, 1)
 	end
 	local rig = stage:FindFirstChild("ShowcaseRig")
-	if rig then
+	if rig and not rig:GetAttribute("Rig2Showcase") then
 		local basePos = standPoint and standPoint.Position or ORIGIN
 		local py = rig:GetAttribute("BasePivotY") or (ORIGIN.Y + 2.8)
 		rig:PivotTo(CFrame.new(basePos.X, py, basePos.Z) * CFrame.Angles(0, yawOffset, 0))

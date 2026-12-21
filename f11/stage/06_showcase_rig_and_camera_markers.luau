@@ -1,6 +1,6 @@
 -- 06_showcase_rig_and_camera_markers.luau
 -- Edit-mode chunk 6/8: Places the live Studio-editable ShowcaseRig grounded flush on
--- the stadium turf at RigStandPoint (cloning StarterCharacter / football player rig 2
+-- the stadium turf at RigStandPoint (cloning football player rig 2 / StarterCharacter
 -- without modifying them), creates editable CameraMarkers (Cam_Home, Cam_Creator,
 -- Cam_Face), and points Studio's CurrentCamera at Cam_Home for immediate preview.
 
@@ -32,13 +32,21 @@ if oldRig then
 	oldRig:Destroy()
 end
 
-local sourceRig = StarterPlayer:FindFirstChild("StarterCharacter")
-	or workspace:FindFirstChild("football player rig 2")
-	or ServerStorage:FindFirstChild("GridironRigSource")
+local rigName = "football player rig 2"
+local stash = ServerStorage:FindFirstChild("GridironRigSource")
+local archived = stash and stash:FindFirstChild(rigName)
+local starter = StarterPlayer:FindFirstChild("StarterCharacter")
+local rig2 = workspace:FindFirstChild(rigName) or (archived and (starter or archived))
+if rig2 and not rig2:IsA("Model") then rig2 = nil end
+local sourceRig = rig2 or starter or (stash and stash:IsA("Model") and stash)
 
 if sourceRig then
+	local archivable = sourceRig.Archivable
+	sourceRig.Archivable = true
 	local clone = sourceRig:Clone()
+	sourceRig.Archivable = archivable
 	clone.Name = "ShowcaseRig"
+	clone:SetAttribute("Rig2Showcase", sourceRig == rig2)
 
 	for _, desc in ipairs(clone:GetDescendants()) do
 		if desc:IsA("BaseScript") then
@@ -61,20 +69,47 @@ if sourceRig then
 		clone.PrimaryPart = hrp
 	end
 
-	clone.Parent = stage
-
-	local targetYaw = CFrame.new(standCF.Position) * CFrame.Angles(0, math.rad(-8), 0)
+	local yaw = math.rad(-8)
+	if sourceRig == rig2 then
+		local towardHome = Vector3.new(-3.2, 0, 10.8)
+		yaw += math.atan2(-towardHome.X, -towardHome.Z)
+	end
+	local targetYaw = CFrame.new(standCF.Position) * CFrame.Angles(0, yaw, 0)
 	clone:PivotTo(targetYaw + Vector3.new(0, 3.0, 0))
 
+	local function halfHeight(part)
+		local cf, half = part.CFrame, part.Size / 2
+		return math.abs(cf.RightVector.Y) * half.X
+			+ math.abs(cf.UpVector.Y) * half.Y + math.abs(cf.LookVector.Y) * half.Z
+	end
+	local function bodyPart(name)
+		local part = clone:FindFirstChild(name)
+		return part and part:IsA("BasePart") and part
+	end
+	local left, right, head = bodyPart("LeftFoot"), bodyPart("RightFoot"), bodyPart("Head")
 	local bboxCF, bboxSize = clone:GetBoundingBox()
-	local lowestY = bboxCF.Position.Y - (bboxSize.Y * 0.5)
+	local lowestY, height = bboxCF.Position.Y - bboxSize.Y * 0.5, bboxSize.Y
+	if sourceRig == rig2 and left and right and head then
+		local function soleY(foot) return foot.Position.Y - halfHeight(foot) end
+		local ly, ry = soleY(left), soleY(right)
+		height = head.Position.Y + halfHeight(head) - math.min(ly, ry)
+		if height > 0 and math.abs(5.3 / height - 1) > 0.02 then
+			clone:ScaleTo(clone:GetScale() * 5.3 / height)
+			ly, ry, height = soleY(left), soleY(right), 5.3
+		end
+		lowestY = math.min(ly, ry)
+		if math.abs(ly - ry) > 0.05 then
+			warn("[GridironBackdrop][06] Rig 2 bind soles are uneven; check both cleats on the turf.")
+		end
+	end
 	local deltaY = (ORIGIN.Y + 0.02) - lowestY
 	clone:PivotTo(clone:GetPivot() + Vector3.new(0, deltaY, 0))
 	clone:SetAttribute("GroundedTurfY", ORIGIN.Y + 0.02)
 	clone:SetAttribute("BasePivotY", clone:GetPivot().Position.Y)
+	clone.Parent = stage
 
 	print(string.format("[GridironBackdrop][06] Placed ShowcaseRig from %s (height=%.2f, grounded Y=%.2f).",
-		sourceRig:GetFullName(), bboxSize.Y, ORIGIN.Y + 0.02))
+		sourceRig:GetFullName(), height, ORIGIN.Y + 0.02))
 else
 	warn("[GridironBackdrop][06] No StarterCharacter or 'football player rig 2' found; will sync at runtime.")
 end
