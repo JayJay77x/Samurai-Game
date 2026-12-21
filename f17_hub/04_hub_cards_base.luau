@@ -1,7 +1,8 @@
 -- f17_hub/04_hub_cards_base.luau
 -- Strictly idempotent, non-destructive in-place upgrade of HubView.CardGrid & the 4 Home cards:
--- reuses existing UIGridLayout/UIPadding/UICorner/UIGradient by class (never creates duplicates),
--- preserves all installed CardIllustration artwork, and stays compatible with ResponsiveAndHover.
+-- reuses existing UIGridLayout/UIPadding/UICorner/UIGradient by class, preserves CardIllustration,
+-- eliminates pill clipping, negative Play Now title width, and wrapped subtitle overflow on 390x844
+-- portrait and single-column overflow while keeping desktop 2x2 layout intact.
 
 local hub = game:GetService("StarterGui"):WaitForChild("GridironUI"):WaitForChild("Root"):WaitForChild("Views"):WaitForChild("HubView")
 local C3, U2, UO, V2 = Color3.fromHex, UDim2.new, UDim2.fromOffset, Vector2.new
@@ -64,6 +65,7 @@ local cards = {
 }
 
 for idx, c in ipairs(cards) do
+	local hasCta = c[12] ~= nil
 	local card = upsert("TextButton", grid, c[1], {
 		BackgroundColor3 = C3(c[8]), BackgroundTransparency = 0.02,
 		Text = "", AutoButtonColor = false, ClipsDescendants = true, LayoutOrder = idx,
@@ -111,47 +113,51 @@ for idx, c in ipairs(cards) do
 		}),
 	})
 
+	-- Clamp StatusPill width to card width (reserving top-right ActionBtn space on PlayNowCard) so it never clips.
 	local pill = upsert("Frame", card, "StatusPill", {
-		Size = UO(116, 22), Position = UO(12, 12), BackgroundColor3 = C3("#090D16"), BackgroundTransparency = 0.16, ZIndex = 7,
+		Size = U2(1, hasCta and -64 or -16, 0, 22), Position = UO(8, 8),
+		BackgroundColor3 = C3("#090D16"), BackgroundTransparency = 0.16, ClipsDescendants = true, ZIndex = 7,
 	})
 	corner(pill, 11); stroke(pill, "UIStroke", c[2], 1.15, 0.25)
+	upsertClass("UISizeConstraint", pill, "PillSize", { MinSize = V2(0, 22), MaxSize = V2(116, 22) })
 	local dot = upsertClass("Frame", pill, "Dot", {
-		Size = UO(6, 6), Position = U2(0, 9, 0.5, 0), AnchorPoint = V2(0, 0.5),
+		Size = UO(6, 6), Position = U2(0, 8, 0.5, 0), AnchorPoint = V2(0, 0.5),
 		BackgroundColor3 = C3(c[2]), BorderSizePixel = 0, ZIndex = 8,
 	})
 	dot.Name = "Dot"; corner(dot, 3)
 	local lbl = upsertClass("TextLabel", pill, "Label", {
-		Size = U2(1, -22, 1, 0), Position = UO(20, 0), BackgroundTransparency = 1,
+		Size = U2(1, -20, 1, 0), Position = UO(18, 0), BackgroundTransparency = 1,
 		Font = Enum.Font.GothamBlack, TextSize = 9, TextColor3 = C3("#F8FAFC"),
 		Text = c[3], TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 8,
 	})
 	lbl.Name = "Label"
 
-	local hasCta = c[12] ~= nil
-	upsert("TextLabel", card, "Title", {
-		Size = U2(1, hasCta and -94 or -28, 0, 28), Position = U2(0, 14, 1, -66),
-		BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 23, RichText = true,
-		Text = "<i>" .. c[4] .. "</i>", TextColor3 = C3("#FFFFFF"),
-		TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 7,
-	})
-	upsert("TextLabel", card, "Sub", {
-		Size = U2(1, hasCta and -94 or -28, 0, 30), Position = U2(0, 14, 1, -37),
-		BackgroundTransparency = 1, Font = Enum.Font.GothamMedium, TextSize = 11, TextWrapped = true,
-		Text = c[5], TextColor3 = C3("#94A3B8"),
-		TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 7,
-	})
-
+	-- Top-right PLAY CTA frees full bottom width so Title and wrapped Sub never clip or go negative on portrait.
 	if hasCta then
 		local cta = upsert("TextButton", card, "ActionBtn", {
-			Size = UO(70, 32), Position = U2(1, -12, 1, -12), AnchorPoint = V2(1, 1),
-			BackgroundColor3 = C3("#22C55E"), Font = Enum.Font.GothamBlack, TextSize = 12,
+			Size = UO(48, 22), Position = U2(1, -8, 0, 8), AnchorPoint = V2(1, 0),
+			BackgroundColor3 = C3("#22C55E"), Font = Enum.Font.GothamBlack, TextSize = 10,
 			TextColor3 = C3("#052E16"), Text = c[12], AutoButtonColor = false, ZIndex = 8,
 		})
-		corner(cta, 16); stroke(cta, "UIStroke", "#BBF7D0", 1.1, 0.35)
+		corner(cta, 11); stroke(cta, "UIStroke", "#BBF7D0", 1.1, 0.35)
 		upsertClass("UIGradient", cta, "UIGradient", {
 			Rotation = 90, Color = ColorSequence.new(C3("#4ADE80"), C3("#16A34A")),
 		})
 	end
+
+	upsert("TextLabel", card, "Title", {
+		Size = U2(1, -16, 0, 24), Position = U2(0, 8, 1, -64),
+		BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 20, RichText = true,
+		Text = "<i>" .. c[4] .. "</i>", TextColor3 = C3("#FFFFFF"),
+		TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 7,
+	})
+	upsert("TextLabel", card, "Sub", {
+		Size = U2(1, -16, 0, 36), Position = U2(0, 8, 1, -38),
+		BackgroundTransparency = 1, Font = Enum.Font.GothamMedium, TextSize = 10, LineHeight = 1.05,
+		TextWrapped = true, TextTruncate = Enum.TextTruncate.AtEnd,
+		Text = c[5], TextColor3 = C3("#94A3B8"),
+		TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 7,
+	})
 end
 
-print("[f17_hub 04] Idempotent in-place Home card upgrade OK (reused UIGridLayout & preserved CardIllustration).")
+print("[f17_hub 04] Idempotent portrait-safe Home card upgrade OK (preserved CardIllustration & UIGridLayout).")

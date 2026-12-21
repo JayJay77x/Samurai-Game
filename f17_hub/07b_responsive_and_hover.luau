@@ -65,18 +65,32 @@ function M.fitViewport(root: Frame, sc: UIScale, hdr: Frame, hDiv: Frame?, nav: 
 	end
 
 	views.Position = UO(pad, sy + (mob and 100 or 118)); views.Size = U2(1, -pad * 2, 1, -(sy + (mob and 156 or 178))); views.ClipsDescendants = false
-	grid.Position = mob and U2(0, 0, 0.43, 0) or UO(0, 0)
-	grid.Size = mob and U2(1, 0, 0.46, 0) or U2(0.54, 0, 1, 0)
+	grid.Position = mob and U2(0, 0, 0.40, 0) or UO(0, 0)
+	grid.Size = mob and U2(1, 0, 0.49, 0) or U2(0.54, 0, 1, 0)
 	local gl = grid:FindFirstChildOfClass("UIGridLayout")
+	local gw = (vp.X / s - pad * 2) * (mob and 1 or 0.54) - 8
+	local oneCol = mob and gw < 340
 	if gl then
-		local gp = mob and 12 or 18
-		gl.CellPadding = UO(gp, gp); gl.CellSize = U2(0.5, -gp * 0.5, 0.5, -gp * 0.5)
+		local gp = oneCol and 8 or (mob and 12 or 18)
+		gl.CellPadding = UO(oneCol and 0 or gp, gp)
+		gl.CellSize = oneCol and U2(1, 0, 0.25, -6) or U2(0.5, -gp * 0.5, 0.5, -gp * 0.5)
 	end
 	for _, c in ipairs(grid:GetChildren()) do
 		if c:IsA("TextButton") then
-			local t, sb = c:FindFirstChild("Title"), c:FindFirstChild("Sub")
-			if t and t:IsA("TextLabel") then t.TextSize = mob and 19 or 23 end
-			if sb and sb:IsA("TextLabel") then sb.TextSize = mob and 10 or 11 end
+			local t, sb, cta = c:FindFirstChild("Title"), c:FindFirstChild("Sub"), c:FindFirstChild("ActionBtn")
+			if t and t:IsA("TextLabel") then
+				t.TextSize = oneCol and 16 or (mob and 18 or 22)
+				t.Position = U2(0, 12, 1, oneCol and -52 or -66)
+				t.Size = U2(1, -24, 0, oneCol and 20 or 26)
+			end
+			if sb and sb:IsA("TextLabel") then
+				sb.TextSize = mob and 10 or 11
+				sb.Position = U2(0, 12, 1, oneCol and -30 or -39)
+				sb.Size = U2(1, -24, 0, oneCol and 26 or 34)
+			end
+			if cta and cta:IsA("TextButton") then
+				cta.Size = mob and UO(52, 22) or UO(64, 26)
+			end
 		end
 	end
 	ac.AnchorPoint = Vector2.new(mob and 0 or 1, 1)
