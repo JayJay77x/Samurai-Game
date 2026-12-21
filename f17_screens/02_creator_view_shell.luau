@@ -13,7 +13,7 @@ local function lb(p:Instance,pr:{[string]:any}) pr.BackgroundTransparency=pr.Bac
 local function populateViewport(vp: ViewportFrame)
 	local wm = mk("WorldModel", vp, { Name = "WorldModel" })
 	local cam = mk("Camera", vp, { Name = "ViewportCamera", FieldOfView = 32 }); vp.CurrentCamera = cam
-	local sc = SP:FindFirstChild("StarterCharacter") or workspace:FindFirstChild("football player rig 2")
+	local sc = workspace:FindFirstChild("Football Player Rig 2") or workspace:FindFirstChild("football player rig 2") or SP:FindFirstChild("StarterCharacter")
 	if not sc then return end
 	local prev = sc.Archivable; sc.Archivable = true; local cl = sc:Clone(); sc.Archivable = prev; if not cl then return end
 	local hrp0 = (cl:FindFirstChild("HumanoidRootPart") or cl:FindFirstChild("UpperTorso")) :: BasePart?

@@ -1,31 +1,45 @@
--- 05b_creator_step6_finish.luau
--- Idempotent chunk: installs GridironUIModules.CreatorStep6 (Step 6 Finish & Save Build summary card).
-
+-- Edit mode: install GridironUIModules.CreatorStep6.
 local mods = game:GetService("StarterGui"):WaitForChild("GridironUI"):WaitForChild("GridironUIModules")
-local old = mods:FindFirstChild("CreatorStep6"); if old then old:Destroy() end
-
 local src = [=[
+local UI = require(script.Parent:WaitForChild("CreatorUI"))
 local D = require(script.Parent:WaitForChild("CreatorData"))
-local H, U, UO = Color3.fromHex, UDim2.new, UDim2.fromOffset
-local FB, FBL, FR, XL = Enum.Font.GothamBold, Enum.Font.GothamBlack, Enum.Font.Gotham, Enum.TextXAlignment.Left
+local U,V,C = UDim2.new, UDim2.fromOffset, UI.C
 local M = {}
 
-local function ftIn(inches: number): string return string.format("%d'%d\"", math.floor(inches / 12), inches % 12) end
-
-function M.renderStep6(host: ScrollingFrame, st: any, det: any, ovrVal: number, hairName: string, badgeTot: number)
-	D.mk("UIListLayout", host, { Padding = UDim.new(0, 10) })
-	local c = D.mk("Frame", host, { Size = U(1, -4, 0, 154), BackgroundColor3 = H("#0D121C") }); D.corner(c, 16); D.stroke(c, ovrVal >= 99 and "#22C55E" or "#FACC15", 1.8)
-	local cr = D.mk("Frame", c, { Size = UO(66, 66), Position = UO(16, 16), BackgroundColor3 = H("#FACC15") }); D.corner(cr, 33)
-	D.mk("TextLabel", cr, { Size = U(1, 0, 0, 32), Position = UO(0, 10), BackgroundTransparency = 1, Font = FBL, TextSize = 26, TextColor3 = H("#090D16"), Text = tostring(ovrVal) })
-	D.mk("TextLabel", cr, { Size = U(1, 0, 0, 12), Position = UO(0, 44), BackgroundTransparency = 1, Font = FB, TextSize = 9, TextColor3 = H("#1E293B"), Text = "POT OVR" })
-	D.mk("TextLabel", c, { Size = U(1, -100, 0, 24), Position = UO(96, 18), BackgroundTransparency = 1, Font = FBL, TextSize = 20, RichText = true, Text = "<i>" .. st.style.name .. "</i>", TextColor3 = Color3.new(1, 1, 1), TextXAlignment = XL })
-	D.mk("TextLabel", c, { Size = U(1, -100, 0, 60), Position = UO(96, 46), BackgroundTransparency = 1, Font = FR, TextSize = 12, TextWrapped = true, TextColor3 = H("#CBD5E1"), Text = string.format("%s · %s · %s WS · %d LBS · %s\nSkin: %s · Hair: %s · %d Badges", st.pos.id, ftIn(st.h), ftIn(st.ws), st.w, st.bodyType, D.SKINS[st.skinIdx].n, hairName, badgeTot), TextXAlignment = XL })
-	det.cat.Text = ovrVal >= 99 and "BUILD COMPLETE" or "ALMOST READY"; det.tit.Text = "<i>" .. st.style.name .. "</i>"
-	det.desc.Text = ovrVal >= 99 and "Click Save Build to save on the server and unlock all modes." or "Spend points in Step 5 to reach 99 Potential OVR before saving."; D.showBars(det.body, st.style.bars)
+function M.renderStep6(host, st, det, pts, hairName, badges, render)
+	local card = UI.card(host,"Build",V(3,3),U(1,-10,0,116),true)
+	UI.text(card,"POT OVR",V(18,16),V(84,18),13,C.gold)
+	UI.text(card,pts.potentialOVR,V(14,28),V(84,70),52,C.gold,"Display")
+	UI.text(card,string.upper(st.pos.name),V(110,18),U(1,-127,0,24),16,C.greenBright)
+	UI.text(card,st.style.name,V(108,42),U(1,-125,0,46),30,nil,"Display")
+	local rows = {
+		{"POSITION",st.pos.name},
+		{"PLAY STYLE",st.style.name},
+		{"BODY",UI.ft(st.h).."   /   "..st.w.." LB   /   "..UI.ft(st.ws).." REACH   /   "..st.bodyType},
+		{"LOOK",D.SKINS[st.skinIdx].n.."   /   "..hairName:gsub("(%l)(%u)","%1 %2")},
+		{"RATINGS",pts.spent.." POINTS"..(badges.counts.Total and "   /   "..badges.counts.Total.." POTENTIAL BADGES" or "")},
+	}
+	local pitch = math.clamp(math.floor((st.listHeight-132)/5),st.mobile and 61 or 58,85)
+	for i,r in ipairs(rows) do
+		local b = UI.card(host,r[1],V(3,132+(i-1)*pitch),U(1,-10,0,pitch-9),false,function()
+			if st.saving then return end
+			st.step, st.err = i, nil
+			render()
+		end)
+		UI.text(b,r[1],V(16,0),U(0.27,-18,1,0),13,C.textMuted)
+		UI.text(b,string.upper(r[2]),U(0.27,0,0,0),U(0.73,-66,1,0),16)
+		UI.text(b,"EDIT",U(1,-52,0,0),U(0,46,1,0),12,C.greenBright)
+	end
+	local p = UI.detail(det,"BUILD SUMMARY","YOUR RATINGS",
+		st.err or "Average potential by category. Select a row to revise your build before saving.",C.greenBright)
+	if st.err then det.desc.TextColor3 = C.redBorder end
+	UI.bars(p,UI.averages(st.stats),math.clamp(math.floor(st.detailHeight/5),31,52))
 end
-
 return M
 ]=]
 
-local m = Instance.new("ModuleScript"); m.Name = "CreatorStep6"; m.Source = src; m.Parent = mods
-print("[f17_screens 05b] OK")
+local m = mods:FindFirstChild("CreatorStep6") or Instance.new("ModuleScript")
+m.Name = "CreatorStep6"
+m.Source = src
+m.Parent = mods
+print("[Gridiron] Installed CreatorStep6")

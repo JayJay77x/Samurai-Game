@@ -1,66 +1,119 @@
--- 07b_creator_ratings_mobile.luau
--- Idempotent chunk: installs GridironUIModules.CreatorStep5Mobile (Portrait/Phone pinned Points+OVR+tappable Badges, category switcher, thumb-size rows).
-
+-- Edit mode: install GridironUIModules.CreatorRatingDetail.
 local mods = game:GetService("StarterGui"):WaitForChild("GridironUI"):WaitForChild("GridironUIModules")
-local old = mods:FindFirstChild("CreatorStep5Mobile"); if old then old:Destroy() end
-
 local src = [=[
-local D = require(script.Parent:WaitForChild("CreatorData"))
-local H, U, UO, V2 = Color3.fromHex, UDim2.new, UDim2.fromOffset, Vector2.new
-local FB, FBL, FR, XL = Enum.Font.GothamBold, Enum.Font.GothamBlack, Enum.Font.Gotham, Enum.TextXAlignment.Left
+local UI = require(script.Parent:WaitForChild("CreatorUI"))
+local R = require(script.Parent:WaitForChild("CreatorRules"))
+local U, V, C = UDim2.new, UDim2.fromOffset, UI.C
 local M = {}
 
-local function commas(n: number): string
-	local s = tostring(math.floor(n)):reverse():gsub("(%d%d%d)", "%1,"):reverse()
-	return (s:sub(1, 1) == ",") and s:sub(2) or s
+local function sortedBadges(badges,cfg,it,cat)
+	local list = table.clone(badges.eligible)
+	local function priority(b)
+		local gate = cfg.Get(b.id).gate
+		if gate and gate[it.k] then return 1 end
+		return b.category==cat.bKey and 2 or 3
+	end
+	table.sort(list,function(a,b)
+		if priority(a)==priority(b) then return a.label<b.label end
+		return priority(a)<priority(b)
+	end)
+	return list
 end
-local function lb(p: Instance, pr: { [string]: any }) pr.BackgroundTransparency = pr.BackgroundTransparency or 1; pr.TextColor3 = pr.TextColor3 or Color3.new(1, 1, 1); return D.mk("TextLabel", p, pr) end
 
-function M.renderMobile(host: ScrollingFrame, st: any, caps: { [string]: number }, pts: any, counts: { [string]: number }, stepAttr: any, emit: () -> (), rerender: () -> ())
-	D.mk("UIListLayout", host, { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder })
-	local ovrVal, badgeTot = pts.potentialOVR, counts.Total or 0
-	local top = D.mk("Frame", host, { Size = U(1, -4, 0, 56), BackgroundColor3 = H("#0A101D"), LayoutOrder = 1 }); D.corner(top, 12); D.stroke(top, "#2A354D", 1.1)
-	lb(top, { Size = UO(104, 14), Position = UO(12, 6), Font = FB, TextSize = 9, TextColor3 = H("#94A3B8"), Text = "POINTS LEFT", TextXAlignment = XL })
-	lb(top, { Size = UO(104, 26), Position = UO(12, 20), Font = FBL, TextSize = 20, Text = commas(pts.remaining), TextXAlignment = XL })
-	local bt = D.mk("TextButton", top, { Size = UO(104, 32), Position = U(1, -10, 0.5, 0), AnchorPoint = V2(1, 0.5), BackgroundColor3 = H("#11192B"), Font = FBL, TextSize = 11, TextColor3 = H("#FACC15"), Text = "BADGES · " .. badgeTot, AutoButtonColor = false })
-	D.corner(bt, 16); D.stroke(bt, "#FACC15", 1, 0.4); bt.MouseButton1Click:Connect(function() st.showBadges = not st.showBadges; rerender() end)
-	local ot = D.mk("Frame", top, { Size = U(1, -242, 0, 8), Position = U(0, 122, 0.5, 6), BackgroundColor3 = H("#1E293B"), BorderSizePixel = 0 }); D.corner(ot, 4)
-	D.corner(D.mk("Frame", ot, { Size = U(math.clamp((ovrVal - 25) / 74, 0.05, 1), 0, 1, 0), BackgroundColor3 = H(ovrVal >= 99 and "#22C55E" or "#FACC15"), BorderSizePixel = 0 }), 4)
-	lb(top, { Size = U(1, -242, 0, 16), Position = U(0, 122, 0, 8), Font = FBL, TextSize = 11, TextColor3 = H(ovrVal >= 99 and "#22C55E" or "#FACC15"), Text = ovrVal .. " / 99 POT OVR" })
+local function requirements(req,mult)
+	local labels = {}
+	for stat,base in pairs(req) do
+		local name = stat:gsub("(%l)(%u)","%1 %2")
+		table.insert(labels,math.ceil(base*mult).." "..name)
+	end
+	table.sort(labels)
+	return table.concat(labels," + ")
+end
 
-	if st.showBadges then
-		local bd = D.mk("Frame", host, { Size = U(1, -4, 0, 38), BackgroundColor3 = H("#11192B"), LayoutOrder = 2 }); D.corner(bd, 10); D.stroke(bd, "#2A354D", 1)
-		D.mk("UIGridLayout", bd, { CellSize = U(0.195, 0, 1, 0), CellPadding = U(0.006, 0, 0, 0) })
-		for _, bm in ipairs({ { "PASS", "Passing" }, { "REC", "Receiving" }, { "BALL", "Ball Carrier" }, { "DEF", "Defense" }, { "PHYS", "Physicals" } }) do
-			lb(bd, { Font = FB, TextSize = 9, TextColor3 = H("#E2E8F0"), Text = bm[1] .. ": " .. tostring(counts[bm[2]] or 0) })
+local function badgePanel(p,y,st,list,cfg,caps,render)
+	local page = math.clamp(st.badgePage or 1,1,#list)
+	local badge = list[page]
+	local def = cfg.Get(badge.id)
+	local gates = {}
+	for key,minimum in pairs(def.gate or {}) do
+		local label = R.positions().AttributeMeta[key].name.." "..minimum
+		if minimum>caps[key] then label ..= " (above cap)" end
+		table.insert(gates,label)
+	end
+	local gate = #gates>0 and table.concat(gates," + ") or "No rating gate"
+	local mobile = st.mobile
+	local h = mobile and math.clamp(math.floor((st.listHeight-145)/#cfg.TierNames),28,42) or 30
+	local line = UI.box(p,"Badge",V(2,y),U(1,-8,0,85+h*#cfg.TierNames),C.bgGraphite,10)
+	UI.text(line,string.upper(badge.label),V(12,4),U(0.7,-14,0,25),19,C.textPrimary,"Display")
+	UI.text(line,badge.eligible and "POTENTIAL" or "LOCKED",U(0.7,0,0,5),U(0.3,-12,0,22),12,
+		badge.eligible and C.greenBright or C.textMuted,"Label",Enum.TextXAlignment.Right)
+	UI.text(line,def.description,V(12,28),U(1,-24,0,19),14,C.textSecondary)
+	UI.text(line,gate.."   /   CAREER REQUIREMENTS",V(12,50),U(1,-24,0,22),12,C.gold)
+	for i,tier in ipairs(cfg.TierNames) do
+		local row = UI.box(line,tier,V(8,76+(i-1)*h),U(1,-16,0,h-3),C.bgCharcoal,5)
+		UI.text(row,tier,V(7,0),U(0.30,-9,1,0),13)
+		UI.text(row,requirements(def.req,cfg.TierMult[i]),U(0.30,2,0,0),U(0.51,-4,1,0),13,C.textSecondary)
+		UI.text(row,string.format("%.2f×",cfg.PerkValues[i]),U(0.81,0,0,0),U(0.19,-7,1,0),14,C.gold,"Label",Enum.TextXAlignment.Right)
+	end
+	local bottom = y+90+h*#cfg.TierNames
+	UI.pager(p,bottom,mobile and 48 or 34,page,#list,function(value)
+		st.badgePage = value
+		render()
+	end)
+end
+
+function M.show(host,det,st,it,cat,caps,pts,badges,render)
+	local p = UI.detail(det,cat.id,string.upper(it.lbl),it.desc,cat.accent)
+	local limit,val = caps[it.k],st.stats[it.k]
+	local diff = limit - R.getCaps(st.baseline)[it.k]
+	local reason = diff==0 and "Standard frame" or string.format("%+d vs. standard frame",diff)
+	UI.text(p,st.pos.id.."   /   MAX "..limit.."   /   "..reason,V(2,0),U(1,-8,0,19),13,C.textSecondary)
+	local cost = "At maximum"
+	if val < limit then
+		local trial = table.clone(st)
+		trial.stats = table.clone(st.stats)
+		trial.stats[it.k] += 1
+		local ok,nextPts = pcall(R.calcPoints,trial,caps)
+		if ok then
+			local amount = nextPts.spent - pts.spent
+			cost = "Next upgrade: "..amount..(amount == 1 and " point" or " points")
+			if amount > pts.remaining then cost = "Need "..(amount-pts.remaining).." more points" end
+		else
+			cost = "Upgrade unavailable"
 		end
 	end
-
-	local tabs = D.mk("Frame", host, { Size = U(1, -4, 0, 36), BackgroundTransparency = 1, LayoutOrder = 3 })
-	D.mk("UIGridLayout", tabs, { CellSize = U(0.192, 0, 1, 0), CellPadding = U(0.01, 0, 0, 0) })
-	st.mCat = st.mCat or "PASSING"
-	for _, c in ipairs({ { "PASSING", "PASS", "#38BDF8" }, { "RECEIVING", "REC", "#22C55E" }, { "BALL CARRIER", "BALL", "#F59E0B" }, { "DEFENSE", "DEF", "#EF4444" }, { "PHYSICALS", "PHYS", "#A855F7" } }) do
-		local on = (st.mCat == c[1])
-		local b = D.mk("TextButton", tabs, { BackgroundColor3 = on and H(c[3]) or H("#111722"), Font = FBL, TextSize = 10, TextColor3 = on and H("#090D16") or H("#CBD5E1"), Text = c[2], AutoButtonColor = false })
-		D.corner(b, 10); b.MouseButton1Click:Connect(function() st.mCat = c[1]; rerender() end)
+	UI.text(p,cost,V(2,19),U(1,-6,0,21),14,C.gold)
+	local cfg = R.badges()
+	if not cfg or not badges.eligible or #badges.eligible==0 then
+		UI.text(p,badges.eligible and "No badges for position" or "Badge data unavailable",V(2,42),U(1,-6,0,22),13,C.textMuted)
+		return
 	end
-
-	local items, colHex = D.PHYSICALS, "#A855F7"
-	for _, c in ipairs(D.SKILL_CATS) do if c.id == st.mCat then items = c.items; colHex = c.col break end end
-	for i, it in ipairs(items) do
-		local cap = caps[it.k] or 85; local val = math.min(st.stats[it.k] or 25, cap); st.stats[it.k] = val
-		local r = D.mk("Frame", host, { Size = U(1, -4, 0, 52), BackgroundColor3 = H("#0D121C"), LayoutOrder = 3 + i }); D.corner(r, 12); D.stroke(r, "#253147", 1)
-		lb(r, { Size = U(0.46, 0, 0, 18), Position = UO(12, 8), Font = FB, TextSize = 12, Text = it.lbl, TextXAlignment = XL })
-		lb(r, { Size = U(0.46, 0, 0, 14), Position = UO(12, 28), Font = FR, TextSize = 10, TextColor3 = H("#94A3B8"), Text = "MAX " .. cap, TextXAlignment = XL })
-		local bm = D.mk("TextButton", r, { Size = UO(42, 40), Position = U(1, -138, 0.5, 0), AnchorPoint = V2(0, 0.5), BackgroundColor3 = H("#1E293B"), Font = FBL, TextSize = 16, TextColor3 = Color3.new(1, 1, 1), Text = "-" }); D.corner(bm, 10)
-		lb(r, { Size = UO(46, 40), Position = U(1, -94, 0.5, 0), AnchorPoint = V2(0, 0.5), Font = FBL, TextSize = 18, TextColor3 = H(colHex), Text = tostring(val) })
-		local bp = D.mk("TextButton", r, { Size = UO(42, 40), Position = U(1, -48, 0.5, 0), AnchorPoint = V2(0, 0.5), BackgroundColor3 = H(colHex), Font = FBL, TextSize = 16, TextColor3 = H("#090D16"), Text = "+" }); D.corner(bp, 10)
-		bm.MouseButton1Click:Connect(function() stepAttr(st, caps, it.k, -5, emit, rerender) end); bp.MouseButton1Click:Connect(function() stepAttr(st, caps, it.k, 5, emit, rerender) end)
+	local list = sortedBadges(badges,cfg,it,cat)
+	local summary = badges.counts.Total.." / "..#list.." POTENTIAL BADGES"
+	if st.mobile then
+		local title = st.allBadges and "BACK TO RATINGS" or summary.."   ›"
+		UI.pill(p,title,V(2,42),U(1,-8,0,44),true,function()
+			st.allBadges = not st.allBadges
+			host.CanvasPosition = Vector2.zero
+			render()
+		end,14)
+		if st.allBadges then
+			badgePanel(host,3,st,list,cfg,caps,render)
+			return true
+		end
+		if st.detailHeight>=115 then
+			UI.text(p,list[1].label,V(2,91),U(1,-8,0,24),17,C.textPrimary,"Display")
+		end
+	else
+		UI.text(p,summary.."    /    TIER PERKS",V(2,44),U(1,-6,0,21),13,C.textSecondary)
+		badgePanel(p,70,st,list,cfg,caps,render)
 	end
 end
-
 return M
 ]=]
 
-local m = Instance.new("ModuleScript"); m.Name = "CreatorStep5Mobile"; m.Source = src; m.Parent = mods
-print("[f17_screens 07b] OK")
+local m = mods:FindFirstChild("CreatorRatingDetail") or Instance.new("ModuleScript")
+m.Name = "CreatorRatingDetail"
+m.Source = src
+m.Parent = mods
+print("[Gridiron] Installed CreatorRatingDetail")
