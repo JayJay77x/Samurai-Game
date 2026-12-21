@@ -5,8 +5,9 @@ import tempfile
 import bpy
 
 root = Path(__file__).resolve().parent
-stage_files = {int(path.name[:2]): path for path in root.glob("0[1-689]_*.py")}
-stages = [stage_files[index] for index in (1, 2, 3, 8, 9, 4, 5, 6)]
+order = (1, 2, 3, 8, 9, 4, 5, 10, 6)
+stage_files = {index: next(root.glob(f"{index:02d}_*.py")) for index in order}
+stages = [stage_files[index] for index in order]
 export = root / "07_export_fbx.py"
 for path in sorted(root.glob("*.py")):
     raw = path.read_bytes()
@@ -27,7 +28,12 @@ scene = bpy.data.scenes["GridironStadium"]
 assert tuple(scene["RobloxOrigin"]) == (0, 220, 4000)
 before = {group.name: tuple(sorted(obj.name for obj in group.objects))
           for group in scene.collection.children}
-assert len(before) == 8 and all(before[f"Gridiron_{i:02d}"] for i in (2, 3, 4, 5, 6, 8, 9))
+assert len(before) == len(order) and all(before[f"Gridiron_{i:02d}"] for i in order if i != 1)
+paint = scene.collection.children["Gridiron_10"]
+assert not scene.collection.children["Gridiron_05"].objects.get("YardLine_Foreground")
+assert any(obj.name.startswith("TurfBlade_Paint_") for obj in paint.objects)
+assert any(obj.name.startswith("TurfBlade_Turf") for obj in paint.objects)
+assert all(len(obj.data.polygons) <= 8000 for obj in paint.objects)
 for i in range(1, 7):
     assert f"Mast_{i:02d}_BraceA_0_0" in before["Gridiron_08"]
     assert f"HeadFrame_{i:02d}_MountRail_0" in before["Gridiron_09"]
@@ -86,5 +92,5 @@ with tempfile.TemporaryDirectory(prefix="Gridiron Stadium ") as folder:
     finally:
         bpy.context.window.scene = original
         bpy.data.scenes.remove(validation)
-print(f"Stadium check: eight stages rerun, unrelated objects preserved, two FBX exports; "
+print(f"Stadium check: {len(order)} stages rerun, unrelated objects preserved, two FBX exports; "
       f"reimported {tri_count} triangles at expected scale")

@@ -11,7 +11,7 @@ from collections import defaultdict
 import os
 
 MAX_TRIANGLES = 19000
-MESH_STAGES = {2, 3, 4, 5, 8, 9}
+MESH_STAGES = {2, 3, 4, 5, 8, 9, 10}
 
 
 def mesh_groups(scene):
@@ -24,7 +24,7 @@ def mesh_groups(scene):
             raise RuntimeError(f"{obj.name}: generated mesh must have exactly one material.")
         groups[(stage, obj.data.materials[0].name)].append(obj)
     if {stage for stage, _ in groups} != MESH_STAGES:
-        raise RuntimeError("Run construction stages 01-05 plus 08 and 09 before exporting.")
+        raise RuntimeError("Run construction stages 01-05 plus 08-10 before exporting.")
     return groups
 
 

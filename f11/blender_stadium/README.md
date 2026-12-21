@@ -8,7 +8,9 @@ objects or collections in existing scenes.
 ## Visible construction on Windows
 
 1. In the Scripting workspace's Text Editor, open `stadium_common.py` once
-   and leave the text block loaded. Do not run it on its own.
+   from this checkout and leave the text block loaded. If upgrading an
+   existing .blend, reload the helper and stage texts from this source
+   before running them. Do not run the helper on its own.
 2. Open and **Run Script** for each numbered stage separately. Stage 01
    switches the current window to the stadium scene. Watch the 3D Viewport
    between stages (press **Home** in the viewport to frame the geometry
@@ -23,15 +25,19 @@ objects or collections in existing scenes.
    | 08 | Roof footings and six tapered steel lattice masts |
    | 09 | Triangulated head cantilevers and three fixture mounting rails per mast |
    | 04 | Individual floodlight lenses and spotlights on those frames, plus rim lights |
-   | 05 | Mow stripes, painted lines/hashes/numbers, and yellow goalpost with ochre sleeve |
+   | 05 | Mow stripes and yellow goalpost with ochre sleeve |
+   | 10 | Blade-tip chalk on the lines, sideline borders, hashes and numbers |
    | 06 | Overview camera and cool fill; use the viewport's View > Cameras > Active Camera |
 
 3. Save the .blend. To save a visible still, use **Render > Render Image**
-   after stage 06. Follow the table, not numeric order: 08 and 09 are
+   after stage 06. Follow the table, not numeric order: 08–10 are
    construction stages; 07 is export only. To inspect the pole work, orbit
    the roof after 08 and again after 09, before adding the lenses in 04.
    On an older local stadium, rerun the updated 04 to remove its old
-   placeholder pylons. Each stage can be rerun independently after setup; it
+   placeholder pylons, and rerun 05 before 10 to replace the old solid
+   paint without stacking both versions. Orbit close to a foreground yard
+   line or a number and use Material Preview to see the green blade roots
+   and chalked tips. Each stage can be rerun after its prerequisites; it
    rebuilds only objects it owns in its numbered collection. Save manual
    geometry in a separate collection, not on generated objects. No midfield
    or end-zone logo artwork is included.
@@ -43,7 +49,7 @@ $blender = 'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe'
 $scripts = (Resolve-Path '.\f11\blender_stadium').Path
 $stages = '01_scene_setup.py', '02_lower_bowl.py', '03_upper_deck_roof.py',
   '08_light_tower_masts.py', '09_light_tower_headframes.py', '04_floodlights.py',
-  '05_field_and_goalpost.py', '06_preview.py'
+  '05_field_and_goalpost.py', '10_turf_blade_paint.py', '06_preview.py'
 $argsForBlender = foreach ($stage in $stages) { '--python'; Join-Path $scripts $stage }
 & $blender --python-exit-code 1 @argsForBlender
 ```
