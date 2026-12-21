@@ -5,33 +5,35 @@ from random import Random
 import runpy
 import bpy
 
-helper = bpy.data.texts.get("stadium_common.py")
-api = helper.as_module() if helper else type("API", (), runpy.run_path(
-    str(Path(__file__).resolve().with_name("stadium_common.py"))
-))
+script = globals().get("__file__")
+space = bpy.context.space_data
+if not script and space and space.type == "TEXT_EDITOR" and space.text:
+    script = space.text.filepath
+if not script:
+    raise RuntimeError("Open this stage from the extracted source folder.")
+path = Path(bpy.path.abspath(script)).resolve().with_name("stadium_common.py")
+api = type("API", (), runpy.run_path(str(path)))
 
 scene = api.scene()
+dim = api.dim
 field = scene.collection.children.get("Gridiron_05")
-if not field or not field.objects.get("TurfBand_01") or field.objects.get("YardLine_Foreground"):
+band = field.objects.get("TurfBand_01") if field else None
+if band is None or abs(band.location.y + (dim.FIELD_LENGTH - dim.STRIPE_DEPTH) / 2) > 0.001:
     raise RuntimeError("Run the updated stage 05 before applying blade paint.")
 group = api.stage(10)
 rng = Random(2510)
 batches = defaultdict(list)
 
 
-def surface(y):
-    return 0.01 if 65 <= y <= 79 else 0.0
-
-
-def grass(y):
-    if 65 <= y <= 79:
+def grass(x, y):
+    if abs(y) >= dim.FIELD_LENGTH / 2 or abs(x) >= dim.FIELD_WIDTH / 2:
         return "Apron"
-    band = int((y + 26) / 6.5)
-    return "TurfDark" if band // 2 % 2 else ("TurfLight" if band % 2 else "TurfMid")
+    band = int((y + dim.FIELD_LENGTH / 2) / dim.STRIPE_DEPTH)
+    return "TurfLight" if band % 2 else "TurfDark"
 
 
 def blade(x, y, dx, dy, paint):
-    z = surface(y)
+    z = 0.0
     width = rng.uniform(0.009, 0.025)
     h = rng.uniform(0.022, 0.074)
     lean = rng.uniform(0.015, 0.064)
@@ -39,7 +41,7 @@ def blade(x, y, dx, dy, paint):
     left = (x - dy * width, y + dx * width, z - 0.003)
     right = (x + dy * width, y - dx * width, z - 0.003)
     tip = (x + dx * lean - dy * side, y + dy * lean + dx * side, z + h)
-    root = grass(y)
+    root = grass(x, y)
     if not paint:
         batches[root].append((left, right, tip))
         return
@@ -72,7 +74,7 @@ def patch(x, y, w, d, exposed=(True, True, True, True)):
     corners = ((l, b), (r, b), (r, t), (l, t))
     shape = ((l + 0.023 * left, b + 0.023 * bottom), (r - 0.023 * right, b + 0.023 * bottom),
              (r - 0.023 * right, t - 0.023 * top), (l + 0.023 * left, t - 0.023 * top))
-    z = surface(y) + 0.004
+    z = 0.004
     coat = tuple((px, py, z) for px, py in shape)
     batches["Paint"].extend(((coat[0], coat[1], coat[2]), (coat[0], coat[2], coat[3])))
     for i, edge in enumerate(exposed):
@@ -80,32 +82,42 @@ def patch(x, y, w, d, exposed=(True, True, True, True)):
             fringe(corners[i], corners[(i + 1) % 4])
 
 
-yardlines = (-12, 8, 18, 28, 38, 48, 58, 66)
-patch(0, -1.85, 272, 0.55)
-for i, y in enumerate(yardlines, 1):
-    patch(0, y, 272, 0.42 if i % 2 == 0 else 0.30)
+half_width = dim.FIELD_WIDTH / 2
+half_length = dim.FIELD_LENGTH / 2
+for y in range(-int(dim.GOAL_Y), int(dim.GOAL_Y) + 1, 15):
+    patch(0, y, dim.FIELD_WIDTH - 2 * dim.LINE, dim.GOAL_LINE if abs(y) == dim.GOAL_Y else dim.LINE,
+          (True, False, True, False))
 for side in (-1, 1):
-    patch(side * 136, 26, 0.45, 76)
-for i in range(29):
-    y = -8 + 2.5 * i
-    if abs(y + 1.85) >= 1 and all(abs(y - line) >= 0.9 for line in yardlines):
-        for x in (-42, -26, -11, 11, 26, 42):
-            patch(x, y, 1.75, 0.24)
+    patch(side * (half_width - dim.LINE / 2), 0, dim.LINE, dim.FIELD_LENGTH)
+    patch(0, side * (half_length - dim.LINE / 2), dim.FIELD_WIDTH - 2 * dim.LINE, dim.LINE,
+          (True, False, True, False))
+for y in range(-int(dim.GOAL_Y) + 3, int(dim.GOAL_Y), 3):
+    if y % 15:
+        for x in (-half_width + 2, -dim.HASH_X, dim.HASH_X, half_width - 2):
+            patch(x, y, 2, dim.LINE)
 
 digits = {
     "3": ("####", "...#", "...#", ".###", "...#", "...#", "####"),
     "4": ("#..#", "#..#", "#..#", "####", "...#", "...#", "...#"),
     "0": ("####", "#..#", "#..#", "#..#", "#..#", "#..#", "####"),
+    "1": (".##.", "..#.", "..#.", "..#.", "..#.", "..#.", ".###"),
+    "2": ("####", "...#", "...#", "####", "#...", "#...", "####"),
+    "5": ("####", "#...", "#...", "####", "...#", "...#", "####"),
 }
-for label, y in (("30", 23), ("40", 43)):
-    for x in (-22, 22):
+cell_h = dim.NUMBER_HEIGHT / 7
+cell_w = 0.75
+for y in range(-120, 121, 30):
+    label = str(int((dim.GOAL_Y - abs(y)) / 3))
+    for side in (-1, 1):
+        x = side * (half_width - dim.NUMBER_TOP_INSET + dim.NUMBER_HEIGHT / 2)
         for digit, char in enumerate(label):
             cells = {(col, 6 - row) for row, line in enumerate(digits[char])
                      for col, mark in enumerate(line) if mark == "#"}
             for col, row in sorted(cells):
-                edges = tuple((col + dx, row + dy) not in cells
-                              for dx, dy in ((0, -1), (1, 0), (0, 1), (-1, 0)))
-                patch(x + (digit * 5 + col - 4) * 0.72, y + (row - 3) * 0.68, 0.72, 0.68, edges)
+                edges = tuple((col + side * edge_y, row - side * edge_x) not in cells
+                              for edge_x, edge_y in ((0, -1), (1, 0), (0, 1), (-1, 0)))
+                patch(x - side * (row - 3) * cell_h, y + side * (digit * 5 + col - 4) * cell_w,
+                      cell_h, cell_w, edges)
 
 for finish, triangles in sorted(batches.items()):
     for start in range(0, len(triangles), 8000):

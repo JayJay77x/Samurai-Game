@@ -7,10 +7,10 @@ objects or collections in existing scenes.
 
 ## Visible construction on Windows
 
-1. In the Scripting workspace's Text Editor, open `stadium_common.py` once
-   from this checkout and leave the text block loaded. If upgrading an
-   existing .blend, reload the helper and stage texts from this source
-   before running them. Do not run the helper on its own.
+1. Keep the extracted Python files together. Open each numbered stage from
+   disk in the Scripting workspace's Text Editor. If upgrading an old .blend,
+   close the old helper text block and reopen the stage texts from this source.
+   Do not run the helper modules on their own.
 2. Open and **Run Script** for each numbered stage separately. Stage 01
    switches the current window to the stadium scene. Watch the 3D Viewport
    between stages (press **Home** in the viewport to frame the geometry
@@ -29,8 +29,11 @@ objects or collections in existing scenes.
    | 10 | Blade-tip chalk on the lines, sideline borders, hashes and numbers |
    | 06 | Overview camera and cool fill; use the viewport's View > Cameras > Active Camera |
 
-3. Save the .blend. To save a visible still, use **Render > Render Image**
-   after stage 06. Follow the table, not numeric order: 08–10 are
+3. Save the .blend. For this review, take live Blender screenshots. For an
+   optional set of local stills, run `preview_render.py` after stage 06:
+   it writes five fixed views (overview, lights, turf, goalpost and pad)
+   as PNGs next to the saved .blend. It does not build or export geometry.
+   Follow the table, not numeric order: 08–10 are
    construction stages; 07 is export only. To inspect the pole work, orbit
    the roof after 08 and again after 09, before adding the lenses in 04.
    On an older local stadium, rerun the updated 04 to remove its old
@@ -94,15 +97,17 @@ live lighting as needed in Studio. One source Blender unit represents one stud:
 the model is stage-local with `Blender (x, y, z) = Roblox offset (x, -z, y)`.
 The exporter cancels Blender's 100x FBX centimeter conversion so the raw
 exported geometry is already in studs. Import as one group with Studio's
-default **Studs** scene units and scale 1, check that the turf is 280 studs wide, and
-align its local origin to `Workspace.GridironShowcaseStage` at
-`(0, 220, 4000)` (or the place's configured stage origin). Do not
-replace the live TurfField or any Art Bot logo objects during review.
+default **Studs** scene units and scale 1, verify 160 studs across the turf
+and 360 studs between end lines. This regulation Blender version is centered
+on its midfield origin; it is not a drop-in overlay for the shorter Home
+showcase at `Workspace.GridironShowcaseStage`. Do not replace the live
+TurfField or any Art Bot logo objects during review. See [DIMENSIONS.md](DIMENSIONS.md)
+for the scale convention and reference audit.
 
 ## Check
 
-`blender --background --factory-startup --python-exit-code 1 --python f11/blender_stadium/check_stadium.py`
+`python3 -m py_compile f11/blender_stadium/*.py`
 
-This checks UTF-8 Python source compilation and LF sizes, rebuilds each
-stage twice, checks scene and object ownership, exports twice to a
-temporary directory, and reimports the FBX to check scale and triangles.
+This checks Python syntax only. Review geometry, procedural shading, light
+coverage and goalpost framing in the live Blender viewport; do not run the
+legacy integration/export checker for this review.

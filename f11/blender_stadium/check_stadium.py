@@ -36,7 +36,8 @@ assert any(obj.name.startswith("TurfBlade_Turf") for obj in paint.objects)
 assert all(len(obj.data.polygons) <= 8000 for obj in paint.objects)
 for i in range(1, 7):
     assert f"Mast_{i:02d}_BraceA_0_0" in before["Gridiron_08"]
-    assert f"HeadFrame_{i:02d}_MountRail_0" in before["Gridiron_09"]
+    rail = scene.collection.children["Gridiron_09"].objects[f"HeadFrame_{i:02d}_MountRails"]
+    assert any(mod.type == "ARRAY" and mod.count == 3 for mod in rail.modifiers)
     assert f"Tower_{i:02d}_Housing" in before["Gridiron_04"]
 assert not any("_Pylon_" in name or "_Outrigger_" in name for name in before["Gridiron_04"])
 field = scene.collection.children["Gridiron_05"]
@@ -60,8 +61,8 @@ assert before == after and field.objects.get(art.name) == art
 assert tuple(original.objects) == original_objects
 assert bpy.context.window.scene == original
 assert not any("logo" in obj.name.lower() for obj in scene.objects)
-assert tuple(round(v, 2) for v in field.objects["FarGoal_Crossbar"].location) == (18, 64, 10.21)
-assert tuple(round(v, 2) for v in field.objects["NearGoal_Crossbar"].location) == (-18, -16, 10.2)
+assert tuple(round(v, 2) for v in field.objects["FarGoal_Crossbar"].location) == (0, 180, 9.75)
+assert tuple(round(v, 2) for v in field.objects["NearGoal_Crossbar"].location) == (0, -180, 9.75)
 def post_meshes(prefix):
     return {obj.name.removeprefix(prefix): len(obj.data.polygons)
             for obj in field.objects if obj.name.startswith(prefix)}
@@ -69,7 +70,12 @@ def post_meshes(prefix):
 
 assert post_meshes("FarGoal_") == post_meshes("NearGoal_")
 assert "RolledGooseneck" in post_meshes("FarGoal_")
-assert tuple(round(v, 2) for v in field.objects["TurfBand_01"].location) == (0, -22.75, -0.5)
+assert tuple(round(v, 2) for v in field.objects["TurfBand_01"].location) == (0, -172.5, -0.5)
+assert len([obj for obj in field.objects if obj.name.startswith("TurfBand_")]) == 24
+with bpy.context.temp_override(scene=scene, view_layer=scene.view_layers[0]):
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    expected_tri_count = sum(sum(len(p.vertices) - 2 for p in obj.evaluated_get(depsgraph).data.polygons)
+                             for obj in scene.objects if obj.type == "MESH")
 
 with tempfile.TemporaryDirectory(prefix="Gridiron Stadium ") as folder:
     scene["ExportDirectory"] = folder
@@ -87,7 +93,7 @@ with tempfile.TemporaryDirectory(prefix="Gridiron Stadium ") as folder:
         bounds = [obj.matrix_world @ vertex.co for obj in validation.objects
                   if obj.type == "MESH" for vertex in obj.data.vertices]
         assert 2.8 < max(v.x for v in bounds) - min(v.x for v in bounds) < 5
-        assert 1.8 < max(v.y for v in bounds) - min(v.y for v in bounds) < 3
+        assert 4.99 < max(v.y for v in bounds) - min(v.y for v in bounds) < 5.01
         tri_count = 0
         for obj in validation.objects:
             assert obj.type == "MESH" and len(obj.data.materials) == 1
@@ -95,8 +101,7 @@ with tempfile.TemporaryDirectory(prefix="Gridiron Stadium ") as folder:
             tris = len(obj.data.loop_triangles)
             assert 0 < tris < 20000
             tri_count += tris
-        assert tri_count == sum(sum(len(p.vertices) - 2 for p in obj.data.polygons)
-                                for obj in scene.objects if obj.type == "MESH")
+        assert tri_count == expected_tri_count
     finally:
         bpy.context.window.scene = original
         bpy.data.scenes.remove(validation)

@@ -1,4 +1,7 @@
 import math
+from pathlib import Path
+import runpy
+from types import SimpleNamespace
 import bpy
 from mathutils import Vector
 
@@ -6,17 +9,17 @@ NAME = "GridironStadium"
 OWNER = "GridironStadiumGenerator"
 STAGE_KEY = "GridironStage"
 ORIGIN = (0, 220, 4000)
-TOWER_XS = (-95, -57, -19, 19, 57, 95)
-TOWER_MAST_Y = 131
-TOWER_HEAD_YZ = (123, 47)
+root = Path(bpy.path.abspath(__file__)).resolve().parent
+dim = SimpleNamespace(**runpy.run_path(str(root / "stadium_dimensions.py")))
+surface_detail = runpy.run_path(str(root / "stadium_surfaces.py"))["detail"]
 COLORS = {
-    "Concrete": ("303846", 0.87, 0.0), "Seat": ("35465D", 0.62, 0.12),
+    "Concrete": ("49515B", 0.84, 0.0), "Seat": ("35465D", 0.55, 0.0),
     "Steel": ("3B495E", 0.44, 0.66), "Canopy": ("243143", 0.51, 0.54),
     "Glass": ("668DA5", 0.28, 0.45), "Gold": ("DBA735", 0.5, 0.38),
     "Lamp": ("FFF0D3", 0.38, 0.0), "TurfLight": ("486533", 0.92, 0),
     "TurfMid": ("405E30", 0.93, 0), "TurfDark": ("354F28", 0.94, 0),
     "Apron": ("293F26", 0.95, 0), "Ground": ("202921", 0.94, 0),
-    "Paint": ("F7F5E9", 0.89, 0), "Post": ("F4CA23", 0.42, 0.45),
+    "Paint": ("F7F5E9", 0.89, 0), "Post": ("F4CA23", 0.42, 0.0),
     "Pad": ("D38F26", 0.8, 0), "Binding": ("EBA635", 0.8, 0),
     "Seam": ("B9731C", 0.87, 0),
 }
@@ -95,20 +98,9 @@ def material(key):
     if key == "Lamp":
         inputs["Emission Color"].default_value = color
         inputs["Emission Strength"].default_value = 3.0
-    if key.startswith("Turf") or key in {"Apron", "Paint", "Pad", "Binding"}:
-        texcoord = node_of_type(nodes, "TEX_COORD", "ShaderNodeTexCoord")
-        grain = node_of_type(nodes, "TEX_NOISE", "ShaderNodeTexNoise")
-        bump = node_of_type(nodes, "BUMP", "ShaderNodeBump")
-        grain_inputs = {socket.identifier: socket for socket in grain.inputs}
-        bump_inputs = {socket.identifier: socket for socket in bump.inputs}
-        grain_inputs["Scale"].default_value = 44 if key == "Pad" else 30
-        grain_inputs["Detail"].default_value = 2
-        bump_inputs["Strength"].default_value = 0.29 if key == "Paint" else 0.38
-        bump_inputs["Distance"].default_value = 0.02
-        obj_coords = next(socket for socket in texcoord.outputs if socket.identifier == "Object")
-        links.new(obj_coords, grain_inputs["Vector"])
-        links.new(grain.outputs[0], bump_inputs["Height"])
-        links.new(bump.outputs[0], inputs["Normal"])
+    if result.get("SurfaceDetailVersion") != 1:
+        surface_detail(result.node_tree, shader, key, color, rough)
+        result["SurfaceDetailVersion"] = 1
     return result
 
 
@@ -138,7 +130,35 @@ def box(group, name, location, size, finish, basis=None):
     faces = [(3,2,1,0), (4,5,6,7), (0,1,5,4), (1,2,6,5), (2,3,7,6), (3,0,4,7)]
     if basis is not None:
         points = [basis @ Vector(p) for p in points]
-    return mesh(group, name, points, faces, location, finish)
+    obj = mesh(group, name, points, faces, location, finish)
+    if finish in {"Concrete", "Seat", "Steel", "Canopy", "Glass", "Gold", "Lamp"}:
+        bevel = obj.modifiers.new("Edge radius", "BEVEL")
+        bevel.width = min(0.04, min(size) * 0.16)
+        bevel.segments = 2
+    return obj
+
+
+def repeat(obj, count, step):
+    array = obj.modifiers.new("Repeat", "ARRAY")
+    array.count = count
+    array.use_relative_offset = False
+    array.use_constant_offset = True
+    array.constant_offset_displace = step
+
+
+def seat_row(group, name, location, count, basis=None):
+    for part, offset, size in (
+        ("Pan", (0, -0.10, 1.40), (1.52, 1.32, 0.23)),
+        ("Back", (0, 0.56, 1.92), (1.52, 0.20, 1.10)),
+        ("Pedestal", (0, 0.16, 0.67), (0.19, 0.54, 1.36)),
+    ):
+        shift = Vector(offset)
+        step = Vector((dim.SEAT_PITCH, 0, 0))
+        if basis is not None:
+            shift, step = basis @ shift, basis @ step
+        obj = box(group, f"{name}_{part}", Vector(location) + shift, size,
+                  "Steel" if part == "Pedestal" else "Seat", basis)
+        repeat(obj, count, step)
 
 
 def bar(group, name, start, end, width, depth, finish):

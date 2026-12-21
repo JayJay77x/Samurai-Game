@@ -3,29 +3,33 @@ from pathlib import Path
 import runpy
 import bpy
 
-helper = bpy.data.texts.get("stadium_common.py")
-api = helper.as_module() if helper else type("API", (), runpy.run_path(
-    str(Path(__file__).resolve().with_name("stadium_common.py"))
-))
+script = globals().get("__file__")
+space = bpy.context.space_data
+if not script and space and space.type == "TEXT_EDITOR" and space.text:
+    script = space.text.filepath
+if not script:
+    raise RuntimeError("Open this stage from the extracted source folder.")
+path = Path(bpy.path.abspath(script)).resolve().with_name("stadium_common.py")
+api = type("API", (), runpy.run_path(str(path)))
 
 group = api.stage(8)
 box, bar = api.box, api.bar
-levels = ((None, 3.0, 1.85), (46.2, 2.7, 1.61), (48.3, 2.4, 1.37),
-          (50.5, 2.1, 1.14), (52.7, 1.8, 0.95))
+dim = api.dim
+levels = dim.TOWER_LEVELS
 corners = ((-1, -1), (1, -1), (1, 1), (-1, 1))
 tilt = radians(6)
 
 
 def footing_z(y):
-    return 42.2 + 1.1 / cos(tilt) - (y - 140) * tan(tilt) + 0.45
+    return dim.ROOF_Z + 1.1 / cos(tilt) - (y - dim.ROOF_Y) * tan(tilt) + 0.45
 
-for i, x in enumerate(api.TOWER_XS, 1):
+for i, x in enumerate(dim.TOWER_XS, 1):
     name = f"Mast_{i:02d}"
     rings = []
     for z, width, depth in levels:
         ring = []
         for sx, sy in corners:
-            py = api.TOWER_MAST_Y + sy * depth
+            py = dim.TOWER_MAST_Y + sy * depth
             ring.append((x + sx * width, py, footing_z(py) if z is None else z))
         rings.append(ring)
     for k, (px, py, pz) in enumerate(rings[0]):

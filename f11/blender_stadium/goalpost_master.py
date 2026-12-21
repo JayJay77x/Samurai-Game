@@ -2,15 +2,14 @@ from math import cos, pi, sin, tau
 
 from mathutils import Vector
 
-HEIGHT = 10.2
-SPAN = 18.6
-PAD_HEIGHT = 6.8
-UPRIGHT_TOP = 29.7
-SETBACK = 3.2
-
-
 def build(api, group, sections=("base", "neck", "uprights"), origin=(0, 0, 0),
           facing=1, prefix="Goalpost"):
+    dim = api.dim
+    height = dim.CROSSBAR_TOP - dim.CROSSBAR_RADIUS
+    span = dim.UPRIGHT_CLEAR + 2 * dim.UPRIGHT_RADIUS
+    pad_height = dim.PAD_HEIGHT
+    upright_top = dim.CROSSBAR_TOP + dim.UPRIGHT_EXTENSION
+    setback = dim.POST_SETBACK
     def point(point):
         x, y, z = point
         return (origin[0] + facing * x, origin[1] + facing * y, origin[2] + z)
@@ -54,14 +53,14 @@ def build(api, group, sections=("base", "neck", "uprights"), origin=(0, 0, 0),
                 theta = k * tau / sides
                 ripple = (0.012 * cos(theta * 8) + 0.007 * sin(theta * 13)) if folds else 0
                 r = radius + ripple
-                points.append((r * cos(theta), SETBACK + r * sin(theta), z))
+                points.append((r * cos(theta), setback + r * sin(theta), z * pad_height / 6.8))
         mesh(name, points, quads(len(profile), sides), finish, smooth=True)
 
     if "base" in sections:
         # Rounded annular foam: the opening exposes the mast instead of capping it.
         sleeve("OchreSleeve", [(0.47, 0.08), (0.90, 0.08), (0.99, 0.18), (1.00, 0.32),
-                              (1.00, 6.38), (0.99, 6.56), (0.91, 6.72), (0.77, PAD_HEIGHT),
-                              (0.54, PAD_HEIGHT), (0.45, 6.73), (0.42, 6.60), (0.42, 0.08),
+                              (1.00, 6.38), (0.99, 6.56), (0.91, 6.72), (0.77, 6.8),
+                              (0.54, 6.8), (0.45, 6.73), (0.42, 6.60), (0.42, 0.08),
                               (0.47, 0.08)], "Pad", folds=True)
         for label, radius, z in (("Foot", 0.977, 0.22), ("Shoulder", 0.968, 6.58),
                                  ("Opening", 0.456, 6.71)):
@@ -74,33 +73,33 @@ def build(api, group, sections=("base", "neck", "uprights"), origin=(0, 0, 0),
             for k in range(5):
                 radius = 0.56 + k * 0.079
                 end = radius + 0.042
-                start_z = PAD_HEIGHT + 0.013 - max(0, radius - 0.77) * 0.53
-                end_z = PAD_HEIGHT + 0.013 - max(0, end - 0.77) * 0.53
-                tube(f"Stitch_{j}_{k}", (radius * cos(theta), SETBACK + radius * sin(theta), start_z),
-                     (end * cos(theta), SETBACK + end * sin(theta), end_z), 0.011, "Seam", 6)
-        tube("CoverSeam", (0.99, SETBACK, 0.27), (0.99, SETBACK, 6.48), 0.022, "Seam", 8)
-        tube("MastFoot", (0, SETBACK, 0.02), (0, SETBACK, 6.9), 0.36)
+                start_z = pad_height + 0.013 - max(0, radius - 0.77) * 0.53
+                end_z = pad_height + 0.013 - max(0, end - 0.77) * 0.53
+                tube(f"Stitch_{j}_{k}", (radius * cos(theta), setback + radius * sin(theta), start_z),
+                     (end * cos(theta), setback + end * sin(theta), end_z), 0.011, "Seam", 6)
+        tube("CoverSeam", (0.99, setback, 0.27), (0.99, setback, pad_height - 0.28), 0.022, "Seam", 8)
+        tube("MastFoot", (0, setback, 0.02), (0, setback, pad_height + 0.1), dim.POST_RADIUS)
 
     if "neck" in sections:
         bend = 1.15
-        centers = [(0, SETBACK, 6.75)]
+        centers = [(0, setback, pad_height - 0.05)]
         for step in range(17):
             angle = step * pi / 32
-            centers.append((0, SETBACK - bend + bend * cos(angle), HEIGHT - bend + bend * sin(angle)))
-        centers.append((0, 0, HEIGHT))
-        swept("RolledGooseneck", centers, 0.36)
-        tube("Crossbar", (-SPAN / 2 - 0.30, 0, HEIGHT), (SPAN / 2 + 0.30, 0, HEIGHT), 0.28)
-        tube("WeldCollar", (0, 0.21, HEIGHT), (0, 0.32, HEIGHT), 0.38)
+            centers.append((0, setback - bend + bend * cos(angle), height - bend + bend * sin(angle)))
+        centers.append((0, 0, height))
+        swept("RolledGooseneck", centers, dim.POST_RADIUS)
+        tube("Crossbar", (-span / 2 - 0.2, 0, height), (span / 2 + 0.2, 0, height), dim.CROSSBAR_RADIUS)
+        tube("WeldCollar", (0, 0.21, height), (0, 0.32, height), 0.28)
         for sign in (-1, 1):
-            x = sign * SPAN / 2
-            tube(f"UprightSocket_{sign}", (x, 0, HEIGHT), (x, 0, HEIGHT + 0.48), 0.29)
+            x = sign * span / 2
+            tube(f"UprightSocket_{sign}", (x, 0, height), (x, 0, height + 0.48), 0.21)
 
     if "uprights" in sections:
         for sign in (-1, 1):
-            x = sign * SPAN / 2
-            tube(f"Upright_{sign}", (x, 0, HEIGHT + 0.15), (x, 0, UPRIGHT_TOP), 0.22)
-            tube(f"Cap_{sign}", (x, 0, UPRIGHT_TOP - 0.06), (x, 0, UPRIGHT_TOP + 0.04), 0.234)
-            tube(f"RibbonTie_{sign}", (x, 0, UPRIGHT_TOP - 0.19), (x, 0, UPRIGHT_TOP - 0.13), 0.24,
+            x = sign * span / 2
+            tube(f"Upright_{sign}", (x, 0, dim.CROSSBAR_TOP), (x, 0, upright_top), dim.UPRIGHT_RADIUS)
+            tube(f"Cap_{sign}", (x, 0, upright_top - 0.06), (x, 0, upright_top), dim.UPRIGHT_RADIUS + 0.01)
+            tube(f"RibbonTie_{sign}", (x, 0, upright_top - 0.19), (x, 0, upright_top - 0.13), 0.185,
                  "Seam", 16)
             verts = []
             for i in range(13):
@@ -108,6 +107,6 @@ def build(api, group, sections=("base", "neck", "uprights"), origin=(0, 0, 0),
                 for j in range(2):
                     verts.append((x + sign * (0.18 + t * 1.5),
                                   0.07 + 0.19 * sin(t * tau * 1.15 + 0.55 * j) * t,
-                                  UPRIGHT_TOP - 0.15 - t * 0.36 - j * (0.29 - t * 0.08)))
+                                  upright_top - 0.15 - t * 0.36 - j * (0.29 - t * 0.08)))
             mesh(f"WindRibbon_{sign}", verts, [(k, k + 1, k + 3, k + 2)
                                                for k in range(0, 24, 2)], "Gold", smooth=True)

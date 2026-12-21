@@ -40,10 +40,10 @@ def inspection_window(scene):
 def frame(api, group, scene):
     api.box(group, "NeutralSweepFloor", (0, 0, -0.23), (260, 260, 0.4), "Concrete")
     shots = (
-        ("Front", (0, -61, 15.0), (0, 0, 15.0), 35),
-        ("ThreeQuarter", (42, -53, 23), (0, 1, 15), 39),
-        ("PadCloseup", (4.8, -4.8, 7.9), (0, 3.2, 5.5), 52),
-        ("GooseneckSide", (24, 1.6, 12.5), (0, 1.6, 8.9), 74),
+        ("Front", (0, -69, 22.5), (0, 0, 22.5), 38),
+        ("ThreeQuarter", (49, -64, 30), (0, 1, 22.5), 43),
+        ("PadCloseup", (4.8, -2, 6.8), (0, 6, 3.4), 45),
+        ("GooseneckSide", (24, 2.8, 12.5), (0, 2.8, 8.9), 65),
     )
     for name, location, target, lens in shots:
         data = bpy.data.cameras.new(f"GP_{name}")
@@ -55,8 +55,8 @@ def frame(api, group, scene):
     for name, location, target, power, size, color in (
         ("Key", (12, -10, 22), (0, 1, 13), 2600, 12, (1.0, 0.89, 0.75)),
         ("Fill", (-14, -7, 15), (0, 0, 12), 1700, 16, (0.78, 0.88, 1.0)),
-        ("Rim", (7, 13, 27), (0, 2, 17), 3600, 13, (1.0, 0.94, 0.88)),
-        ("PadFill", (-4, -3, 8), (0, 3, 5), 280, 6, (1.0, 0.94, 0.83)),
+        ("Rim", (7, 13, 40), (0, 2, 25), 4200, 13, (1.0, 0.94, 0.88)),
+        ("PadFill", (-4, 0, 8), (0, 6, 4), 320, 6, (1.0, 0.94, 0.83)),
     ):
         light = bpy.data.lights.new(f"GP_{name}", "AREA")
         light.energy, light.size, light.color = power, size, color
@@ -97,9 +97,9 @@ def run(number):
                 if number == 4:
                     region.view_perspective = "CAMERA"
                 else:
-                    target = (0, 2, 3.8 if number == 1 else 13 if number == 3 else 7.5)
+                    target = ((0, 6, 3.0), (0, 3, 7.5), (0, 2, 22.5))[number - 1]
                     region.view_location = target
-                    region.view_distance = (15, 28, 52)[number - 1]
+                    region.view_distance = (15, 28, 72)[number - 1]
                     region.view_rotation = Vector((-12, 18, -7)).to_track_quat("-Z", "Y")
                     region.view_perspective = "PERSP"
     api.notices(group, "goalpost inspection")

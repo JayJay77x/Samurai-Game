@@ -2,10 +2,14 @@ from pathlib import Path
 import runpy
 import bpy
 
-helper = bpy.data.texts.get("stadium_common.py")
-api = helper.as_module() if helper else type("API", (), runpy.run_path(
-    str(Path(__file__).resolve().with_name("stadium_common.py"))
-))
+script = globals().get("__file__")
+space = bpy.context.space_data
+if not script and space and space.type == "TEXT_EDITOR" and space.text:
+    script = space.text.filepath
+if not script:
+    raise RuntimeError("Open this stage from the extracted source folder.")
+path = Path(bpy.path.abspath(script)).resolve().with_name("stadium_common.py")
+api = type("API", (), runpy.run_path(str(path)))
 
 from mathutils import Vector
 
@@ -22,7 +26,7 @@ if window and not bpy.app.background:
         space.shading.color_type = "MATERIAL"
         region = space.region_3d
         region.view_perspective = "PERSP"
-        region.view_location = (0, 80, 12)
-        region.view_distance = 345
+        region.view_location = (0, 45, 28)
+        region.view_distance = 565
         region.view_rotation = Vector((-140, 270, -186)).to_track_quat("-Z", "Y")
 api.notices(group, "scene ready")

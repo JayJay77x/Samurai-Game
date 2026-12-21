@@ -2,10 +2,14 @@ from pathlib import Path
 import runpy
 import bpy
 
-helper = bpy.data.texts.get("stadium_common.py")
-api = helper.as_module() if helper else type("API", (), runpy.run_path(
-    str(Path(__file__).resolve().with_name("stadium_common.py"))
-))
+script = globals().get("__file__")
+space = bpy.context.space_data
+if not script and space and space.type == "TEXT_EDITOR" and space.text:
+    script = space.text.filepath
+if not script:
+    raise RuntimeError("Open this stage from the extracted source folder.")
+path = Path(bpy.path.abspath(script)).resolve().with_name("stadium_common.py")
+api = type("API", (), runpy.run_path(str(path)))
 
 from collections import defaultdict
 import os
@@ -28,7 +32,7 @@ def mesh_groups(scene):
     return groups
 
 
-def pack(collection, name, objects):
+def pack(collection, name, objects, depsgraph):
     vertices, faces, smoothing = [], [], []
     index = 1
 
@@ -45,7 +49,8 @@ def pack(collection, name, objects):
         print(f"[Gridiron] {obj.name}: {len(faces)} triangles")
 
     for obj in objects:
-        data = obj.data
+        evaluated = obj.evaluated_get(depsgraph)
+        data = evaluated.data
         data.calc_loop_triangles()
         triangles = data.loop_triangles
         if len(triangles) > MAX_TRIANGLES:
@@ -55,7 +60,7 @@ def pack(collection, name, objects):
             vertices, faces, smoothing = [], [], []
             index += 1
         offset = len(vertices)
-        vertices.extend(obj.matrix_world @ vertex.co for vertex in data.vertices)
+        vertices.extend(evaluated.matrix_world @ vertex.co for vertex in data.vertices)
         faces.extend(tuple(offset + v for v in tri.vertices) for tri in triangles)
         smoothing.extend(data.polygons[tri.polygon_index].use_smooth for tri in triangles)
     if faces:
@@ -79,8 +84,10 @@ def export():
     previous = window.scene
     temporary = bpy.data.scenes.new("GridironExportTemp")
     try:
-        for (stage, finish), objects in sorted(groups.items()):
-            pack(temporary.collection, f"Stage{stage:02d}_{finish}", objects)
+        with bpy.context.temp_override(scene=source, view_layer=source.view_layers[0]):
+            depsgraph = bpy.context.evaluated_depsgraph_get()
+            for (stage, finish), objects in sorted(groups.items()):
+                pack(temporary.collection, f"Stage{stage:02d}_{finish}", objects, depsgraph)
         window.scene = temporary
         result = bpy.ops.export_scene.fbx(
             filepath=str(output_file), check_existing=False, object_types={"MESH"},
