@@ -62,38 +62,50 @@ def linear(channel):
     return value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4
 
 
+def node_of_type(nodes, type_id, class_id):
+    return next((node for node in nodes if node.type == type_id), None) or nodes.new(class_id)
+
+
 def material(key):
     name = "Gridiron_" + key
     result = bpy.data.materials.get(name)
-    if result:
-        if not result.get(OWNER):
-            raise RuntimeError(f"{name} is unowned.")
-        return result
+    if result is None:
+        result = bpy.data.materials.new(name)
+        result[OWNER] = True
+    elif not result.get(OWNER):
+        raise RuntimeError(f"{name} is unowned.")
     code, rough, metal = COLORS[key]
     color = tuple(linear(int(code[i:i + 2], 16)) for i in (0, 2, 4)) + (1,)
-    result = bpy.data.materials.new(name)
-    result[OWNER] = True
     result.diffuse_color = color
     result.use_nodes = True
-    shader = result.node_tree.nodes.get("Principled BSDF")
-    shader.inputs["Base Color"].default_value = color
-    shader.inputs["Roughness"].default_value = rough
-    shader.inputs["Metallic"].default_value = metal
+    nodes, links = result.node_tree.nodes, result.node_tree.links
+    shader = node_of_type(nodes, "BSDF_PRINCIPLED", "ShaderNodeBsdfPrincipled")
+    output = next((node for node in nodes if node.type == "OUTPUT_MATERIAL" and node.is_active_output), None)
+    if output is None:
+        output = node_of_type(nodes, "OUTPUT_MATERIAL", "ShaderNodeOutputMaterial")
+    # Socket identifiers are stable across UI languages.
+    inputs = {socket.identifier: socket for socket in shader.inputs}
+    inputs["Base Color"].default_value = color
+    inputs["Roughness"].default_value = rough
+    inputs["Metallic"].default_value = metal
+    links.new(shader.outputs[0], output.inputs[0])
     if key == "Lamp":
-        shader.inputs["Emission Color"].default_value = color
-        shader.inputs["Emission Strength"].default_value = 3.0
+        inputs["Emission Color"].default_value = color
+        inputs["Emission Strength"].default_value = 3.0
     if key.startswith("Turf") or key in {"Apron", "Paint", "Pad", "Binding"}:
-        nodes, links = result.node_tree.nodes, result.node_tree.links
-        texcoord = nodes.new("ShaderNodeTexCoord")
-        grain = nodes.new("ShaderNodeTexNoise")
-        grain.inputs["Scale"].default_value = 44 if key == "Pad" else 30
-        grain.inputs["Detail"].default_value = 2
-        bump = nodes.new("ShaderNodeBump")
-        bump.inputs["Strength"].default_value = 0.29 if key == "Paint" else 0.38
-        bump.inputs["Distance"].default_value = 0.02
-        links.new(texcoord.outputs["Object"], grain.inputs["Vector"])
-        links.new(grain.outputs["Fac"], bump.inputs["Height"])
-        links.new(bump.outputs["Normal"], shader.inputs["Normal"])
+        texcoord = node_of_type(nodes, "TEX_COORD", "ShaderNodeTexCoord")
+        grain = node_of_type(nodes, "TEX_NOISE", "ShaderNodeTexNoise")
+        bump = node_of_type(nodes, "BUMP", "ShaderNodeBump")
+        grain_inputs = {socket.identifier: socket for socket in grain.inputs}
+        bump_inputs = {socket.identifier: socket for socket in bump.inputs}
+        grain_inputs["Scale"].default_value = 44 if key == "Pad" else 30
+        grain_inputs["Detail"].default_value = 2
+        bump_inputs["Strength"].default_value = 0.29 if key == "Paint" else 0.38
+        bump_inputs["Distance"].default_value = 0.02
+        obj_coords = next(socket for socket in texcoord.outputs if socket.identifier == "Object")
+        links.new(obj_coords, grain_inputs["Vector"])
+        links.new(grain.outputs[0], bump_inputs["Height"])
+        links.new(bump.outputs[0], inputs["Normal"])
     return result
 
 
