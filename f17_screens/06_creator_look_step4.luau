@@ -133,9 +133,20 @@ function M.applyLookToModel(rig: Instance?, sc: Color3, hn: string, hc: Color3, 
 	end
 end
 
+-- CosmeticsServer shares a 0.2s cooldown across categories. Send only the latest pair.
+local pending
+local interval = 0.3
 function M.fireLookRemotes(sn: string, sc: Color3, hn: string, hc: Color3)
 	local eq = RS:FindFirstChild("EquipCosmetic")
-	if eq and eq:IsA("RemoteEvent") then pcall(eq.FireServer, eq, "SkinTone", sn, sc); pcall(eq.FireServer, eq, "Hair", hn, hc) end
+	if pending then task.cancel(pending); pending = nil end
+	if not eq or not eq:IsA("RemoteEvent") then return end
+	pending = task.delay(interval,function()
+		pending = task.delay(interval,function()
+			pending = nil
+			if eq.Parent then eq:FireServer("SkinTone",sn,sc) end
+		end)
+		if eq.Parent then eq:FireServer("Hair",hn,hc) end
+	end)
 end
 
 return M
