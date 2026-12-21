@@ -4,7 +4,17 @@ import runpy
 import tempfile
 import bpy
 
-root = Path(__file__).resolve().parent
+script = globals().get("__file__")
+source_path = Path(bpy.path.abspath(script)) if script else None
+if source_path is None or not source_path.is_file():
+    space = bpy.context.space_data
+    text = space.text if space and space.type == "TEXT_EDITOR" else None
+    if text is None and script:
+        text = bpy.data.texts.get(Path(script).name)
+    source_path = Path(bpy.path.abspath(text.filepath)) if text and text.filepath else None
+if source_path is None or not source_path.is_file():
+    raise RuntimeError("Open this Python script from disk in Blender's Text Editor.")
+root = source_path.resolve().parent
 order = (1, 2, 3, 8, 9, 4, 5, 10, 6)
 stage_files = {index: next(root.glob(f"{index:02d}_*.py")) for index in order}
 stages = [stage_files[index] for index in order]
@@ -22,6 +32,13 @@ def run(path):
 
 original = bpy.context.window.scene
 original_objects = tuple(original.objects)
+text_block = bpy.data.texts.load(str(stages[0]))
+try:
+    synthetic = str(root / "Synthetic.blend" / text_block.name)
+    exec(compile(text_block.as_string(), synthetic, "exec"), {"__file__": synthetic})
+    assert bpy.data.scenes["GridironStadium"].collection.children.get("Gridiron_01") is not None
+finally:
+    bpy.data.texts.remove(text_block)
 for path in stages:
     run(path)
 scene = bpy.data.scenes["GridironStadium"]

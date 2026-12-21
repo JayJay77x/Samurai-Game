@@ -5,19 +5,17 @@ import bpy
 from mathutils import Vector
 
 script = globals().get("__file__")
-space = bpy.context.space_data
-if not script and space and space.type == "TEXT_EDITOR" and space.text:
-    script = space.text.filepath
-path = Path(bpy.path.abspath(script)).resolve().with_name("stadium_common.py") if script else None
-if path and path.is_file():
-    api = type("API", (), runpy.run_path(str(path)))
-else:
-    helper = bpy.data.texts.get("stadium_common.py")
-    if helper is None:
-        raise RuntimeError("Open 04_floodlights.py and stadium_common.py from the same source folder.")
-    namespace = {"__name__": "stadium_common", "__file__": bpy.path.abspath(helper.filepath)}
-    exec(compile(helper.as_string(), helper.name, "exec"), namespace)
-    api = type("API", (), namespace)
+source_path = Path(bpy.path.abspath(script)) if script else None
+if source_path is None or not source_path.is_file():
+    space = bpy.context.space_data
+    text = space.text if space and space.type == "TEXT_EDITOR" else None
+    if text is None and script:
+        text = bpy.data.texts.get(Path(script).name)
+    source_path = Path(bpy.path.abspath(text.filepath)) if text and text.filepath else None
+if source_path is None or not source_path.is_file():
+    raise RuntimeError("Open this Python script from disk in Blender's Text Editor.")
+path = source_path.resolve().with_name("stadium_common.py")
+api = type("API", (), runpy.run_path(str(path)))
 
 box, spot, notices, repeat = api.box, api.spot, api.notices, api.repeat
 dim = api.dim
