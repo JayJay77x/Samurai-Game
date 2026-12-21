@@ -1,8 +1,4 @@
--- 08_showcase_camera_client.luau
--- Edit-mode chunk 8/8: Installs StarterPlayer.StarterPlayerScripts.GridironShowcaseCamera
--- (LocalScript) driving smooth live 3D camera transitions (Home / Creator / Face / Off),
--- drag-to-rotate with inertia, night/gameplay Lighting switching, cosmetic rig sync,
--- and transparent GridironUI root backdrop support.
+-- Edit-mode chunk 08: Installs GridironShowcaseCamera in StarterPlayerScripts.
 
 local RunService = game:GetService("RunService")
 local StarterPlayer = game:GetService("StarterPlayer")
@@ -50,11 +46,13 @@ local ORIGIN = Vector3.new(
 
 local currentMode = "Home"
 local active = true
-local yawOffset = math.rad(-8)
+local homeYaw = math.rad(-8)
+local yawOffset = homeYaw
 local yawVel = 0
 local dragging = false
 local lastX = 0
 local curCF = nil
+local orbitYaw = 0
 local curFOV = 40
 local nightApplied = true
 
@@ -98,6 +96,7 @@ local function syncShowcaseRig(sourceModel)
 	local src = sourceModel or player.Character or workspace:FindFirstChild("football player rig 2")
 	if not src then return end
 	local oldRig = stage:FindFirstChild("ShowcaseRig")
+	if oldRig and oldRig:GetAttribute("Rig2Showcase") then return end
 	if oldRig then oldRig:Destroy() end
 	local prevArch = src.Archivable
 	src.Archivable = true
@@ -140,7 +139,7 @@ local function applyMode(mode)
 	active = true
 	setNightLighting(true)
 	if mode == "Home" then
-		yawOffset = math.rad(-8)
+		yawOffset = homeYaw
 		yawVel = 0
 	end
 end
@@ -209,6 +208,9 @@ RunService.RenderStepped:Connect(function(dt)
 	local mk = getMarker(currentMode)
 	if not cam or not mk then return end
 
+	local rig = stage:FindFirstChild("ShowcaseRig")
+	local planted = rig and rig:GetAttribute("Rig2Showcase")
+	local basePos = standPoint and standPoint.Position or ORIGIN
 	cam.CameraType = Enum.CameraType.Scriptable
 	local drift = Vector3.new(math.sin(t * 0.45) * 0.035, math.cos(t * 0.35) * 0.02, 0)
 	local targetCF = mk.CFrame * CFrame.new(drift)
@@ -217,16 +219,20 @@ RunService.RenderStepped:Connect(function(dt)
 	local alpha = math.clamp(dt * 7.5, 0, 1)
 	curCF = curCF and curCF:Lerp(targetCF, alpha) or targetCF
 	curFOV = curFOV + (targetFOV - curFOV) * alpha
-	cam.CFrame = curCF
+	local view = curCF
+	if planted then
+		orbitYaw += (homeYaw - yawOffset - orbitYaw) * alpha
+		local pivot = CFrame.new(basePos)
+		view = pivot * CFrame.Angles(0, orbitYaw, 0) * pivot:ToObjectSpace(curCF)
+	end
+	cam.CFrame = view
 	cam.FieldOfView = curFOV
 
 	if not dragging and math.abs(yawVel) > 0.0001 then
 		yawOffset += yawVel
 		yawVel *= math.clamp(1 - dt * 6, 0, 1)
 	end
-	local rig = stage:FindFirstChild("ShowcaseRig")
-	if rig then
-		local basePos = standPoint and standPoint.Position or ORIGIN
+	if rig and not planted then
 		local py = rig:GetAttribute("BasePivotY") or (ORIGIN.Y + 2.8)
 		rig:PivotTo(CFrame.new(basePos.X, py, basePos.Z) * CFrame.Angles(0, yawOffset, 0))
 	end

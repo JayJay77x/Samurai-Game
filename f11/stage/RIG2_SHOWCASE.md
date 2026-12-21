@@ -1,0 +1,9 @@
+# Football player rig 2 showcase
+
+On Gridiron (`113912396823399`), run the updated stage chunks **06**, **08** and **09** in that order in Studio Edit mode, after the existing stage and camera API are installed. Do this after any older chunk (such as `f17_screens/17_disable_harness_and_tune_backdrop.luau`) that replaces the stage mannequin.
+
+Chunk 06 prefers a Workspace model named `football player rig 2` if present. Otherwise it clones `StarterPlayer.StarterCharacter` (the confirmed rig 2 in Gridiron) or the archived original. No rename or archive is required when StarterCharacter exists. Re-running 06 replaces only the stage clone. Chunk 09 animates that anchored clone, never the playable character. The chest turns ±17° over a 5.6-second cycle while the hips and lower body stay fixed; the shoulders open, the elbows soften, and the head stays aligned with the chest to avoid a helmet sweep. Dragging orbits the camera instead of moving the tagged clone and its cleats. Untagged fallback rigs keep the legacy drag-to-rotate behavior.
+
+Chunk 06 grounds the tagged clone on the collidable turf beneath the stand, without a hover offset. It moves the non-collidable paint folders out of `TurfField` so the older Hub grounding helper does not mistake their height for the surface. It anchors the clone, strips scripts, and disables Humanoid state evaluation and automatic scaling without modifying StarterCharacter.
+
+From the repo root run `lune run qa/rig2_showcase.mock.luau` to compile the updated chunks and check grounding, idle and drag together. An optional file path exports the sampled transforms and sole metrics as JSON. The proxy uses the reported Head and LeftFoot measurements, mirrors RightFoot, and approximates the remaining parts and gear. In Studio, verify the two real cleat soles meet the turf and repeat the loop from front and three-quarter views with the actual shoulder pads and helmet installed.
