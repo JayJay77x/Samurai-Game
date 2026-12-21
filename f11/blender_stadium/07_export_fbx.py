@@ -73,8 +73,6 @@ def pack(collection, name, objects, depsgraph):
 
 def export():
     source = api.scene()
-    for layer in source.view_layers:
-        layer.update()
     groups = mesh_groups(source)
     output = source.get("ExportDirectory") or os.environ.get("GRIDIRON_EXPORT_DIR") or "//GridironExports"
     if output.startswith("//") and not bpy.data.filepath:
@@ -85,13 +83,17 @@ def export():
     window = bpy.context.window
     if window is None:
         raise RuntimeError("Run from Blender's Text Editor or blender --background.")
-    previous = window.scene
+    previous, previous_layer = window.scene, window.view_layer
     temporary = bpy.data.scenes.new("GridironExportTemp")
     try:
-        with bpy.context.temp_override(scene=source, view_layer=source.view_layers[0]):
-            depsgraph = bpy.context.evaluated_depsgraph_get()
-            for (stage, finish), objects in sorted(groups.items()):
-                pack(temporary.collection, f"Stage{stage:02d}_{finish}", objects, depsgraph)
+        evaluation_layer = source.view_layers.new("GridironExportEvaluation")
+        try:
+            with bpy.context.temp_override(scene=source, view_layer=evaluation_layer):
+                depsgraph = bpy.context.evaluated_depsgraph_get()
+                for (stage, finish), objects in sorted(groups.items()):
+                    pack(temporary.collection, f"Stage{stage:02d}_{finish}", objects, depsgraph)
+        finally:
+            source.view_layers.remove(evaluation_layer)
         window.scene = temporary
         result = bpy.ops.export_scene.fbx(
             filepath=str(output_file), check_existing=False, object_types={"MESH"},
@@ -104,6 +106,7 @@ def export():
         print(f"[Gridiron] Exported {output_file}")
     finally:
         window.scene = previous
+        window.view_layer = previous_layer
         for obj in list(temporary.objects):
             data = obj.data
             bpy.data.objects.remove(obj, do_unlink=True)

@@ -97,11 +97,22 @@ with bpy.context.temp_override(scene=scene, view_layer=scene.view_layers[0]):
 with tempfile.TemporaryDirectory(prefix="Gridiron Stadium ") as folder:
     scene["ExportDirectory"] = folder
     file = Path(folder) / "GridironStadium.fbx"
-    for _ in range(2):
-        run(export)
-        assert file.is_file() and file.stat().st_size > 0
-        assert bpy.context.window.scene == original
-        assert bpy.data.scenes.get("GridironExportTemp") is None
+    source_layer = scene.view_layers[0]
+    bowl_layer = source_layer.layer_collection.children["Gridiron_02"]
+    layers_before = tuple(layer.name for layer in scene.view_layers)
+    view_layer_before = bpy.context.window.view_layer
+    try:
+        for excluded in (False, True):
+            bowl_layer.exclude = excluded
+            run(export)
+            assert file.is_file() and file.stat().st_size > 0
+            assert bpy.context.window.scene == original
+            assert bpy.context.window.view_layer == view_layer_before
+            assert bpy.data.scenes.get("GridironExportTemp") is None
+            assert bowl_layer.exclude == excluded
+            assert tuple(layer.name for layer in scene.view_layers) == layers_before
+    finally:
+        bowl_layer.exclude = False
     validation = bpy.data.scenes.new("GridironImportValidation")
     bpy.context.window.scene = validation
     try:
