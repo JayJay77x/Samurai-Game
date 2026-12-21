@@ -147,6 +147,19 @@ local function checkDragOrbit()
 	local expected = stand.Position
 		+ CFrame.Angles(0, -75 * .011, 0):VectorToWorldSpace(initial - stand.Position)
 	assert((rotated.Position - expected).Magnitude < .01 and not showcase.pivot)
+	inputs.InputChanged.fire({ UserInputType = mouse.MouseMovement, Position = V(75 + math.pi / .011, 0, 0) })
+	local function radius(position)
+		local v = position - stand.Position
+		return V(v.X, 0, v.Z).Magnitude
+	end
+	for _ = 1, 12 do
+		step.fire(1 / 60)
+		local view = world.CurrentCamera.CFrame
+		assert(math.abs(radius(view.Position) - radius(rotated.Position)) < .01, "orbit cut inside the arc")
+		assert(view.LookVector:Dot((stand.Position - view.Position).Unit) > math.cos(math.rad(10)),
+			"rapid drag turned the camera away from the stand")
+	end
+	print("Fast drag: maintained the orbit radius and aimed within 10° of the stand")
 	showcase.Rig2Showcase = false
 	step.fire(.2)
 	assert((world.CurrentCamera.CFrame.Position - initial).Magnitude < .01 and showcase.pivot)

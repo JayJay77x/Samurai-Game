@@ -52,6 +52,7 @@ local yawVel = 0
 local dragging = false
 local lastX = 0
 local curCF = nil
+local orbitYaw = 0
 local curFOV = 40
 local nightApplied = true
 
@@ -213,16 +214,18 @@ RunService.RenderStepped:Connect(function(dt)
 	cam.CameraType = Enum.CameraType.Scriptable
 	local drift = Vector3.new(math.sin(t * 0.45) * 0.035, math.cos(t * 0.35) * 0.02, 0)
 	local targetCF = mk.CFrame * CFrame.new(drift)
-	if planted then
-		local pivot = CFrame.new(basePos)
-		targetCF = pivot * CFrame.Angles(0, homeYaw - yawOffset, 0) * pivot:ToObjectSpace(targetCF)
-	end
 	local targetFOV = mk:GetAttribute("FOV") or 40
 
 	local alpha = math.clamp(dt * 7.5, 0, 1)
 	curCF = curCF and curCF:Lerp(targetCF, alpha) or targetCF
 	curFOV = curFOV + (targetFOV - curFOV) * alpha
-	cam.CFrame = curCF
+	local view = curCF
+	if planted then
+		orbitYaw += (homeYaw - yawOffset - orbitYaw) * alpha
+		local pivot = CFrame.new(basePos)
+		view = pivot * CFrame.Angles(0, orbitYaw, 0) * pivot:ToObjectSpace(curCF)
+	end
+	cam.CFrame = view
 	cam.FieldOfView = curFOV
 
 	if not dragging and math.abs(yawVel) > 0.0001 then
