@@ -21,6 +21,20 @@ end
 function M.badges() return cfgMod("BadgeConfig") end
 function M.positions() return cfgMod("Positions") end
 
+function M.readRatings(raw)
+	local aliases = cfgMod("BuilderConfig").Aliases or {}
+	local meta = M.positions().AttributeMeta
+	local ratings = {}
+	for key,v in pairs(raw) do
+		local canonical = meta[key] and key or aliases[key]
+		local value = tonumber(v)
+		if canonical and value then
+			ratings[canonical] = math.max(ratings[canonical] or 0,math.round(value))
+		end
+	end
+	return ratings
+end
+
 function M.wingspanRange(posId,h)
 	local r = M.rules().GetWingspanRange(posId,h)
 	return {min=r.min or r[1],max=r.max or r[2],default=r.default or r[3]}

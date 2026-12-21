@@ -27,6 +27,10 @@ function M.mount(cv, onChange, onDone)
 	local function evaluate()
 		local positions,rules = R.positions(),R.rules()
 		UI.configure(positions,rules)
+		if st.loadedRatings then
+			original = R.readRatings(st.loadedRatings)
+			st.ratings,st.loadedRatings = table.clone(original),nil
+		end
 		D.resolveStyle(st,positions)
 		st.target = rules.TARGET_POTENTIAL_OVR
 		S3.normalize(st)
@@ -114,14 +118,7 @@ function M.mount(cv, onChange, onDone)
 			end
 		end
 		look(rig)
-		if type(at)=="table" then
-			original = {}
-			for k,v in pairs(at) do
-				local value = tonumber(v)
-				if value then original[k]=math.floor(value) end
-			end
-			st.ratings = table.clone(original)
-		end
+		if type(at)=="table" then st.loadedRatings=at end
 		render()
 		emit()
 	end

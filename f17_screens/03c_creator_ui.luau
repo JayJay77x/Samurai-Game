@@ -11,17 +11,18 @@ local accents = {C.catAthletics, C.catPassing, C.catReceiving, C.catBallCarrier,
 function UI.configure(positions,rules)
 	if UI.categories then return end
 	local categories = {}
-	for i,name in ipairs(positions.Categories) do
+	local function add(id,label,attrs)
 		local items = {}
-		for _,key in ipairs(positions.AttributesForCategory(name)) do
+		for _,key in ipairs(attrs) do
 			local meta = positions.AttributeMeta[key]
 			table.insert(items,{k=key,lbl=meta.name,desc=meta.desc})
 		end
 		table.insert(categories,{
-			id=string.upper(name),bKey=name=="Athletics" and "Physicals" or name,
-			items=items,accent=accents[i],
+			id=label,bKey=id,items=items,accent=accents[#categories+1],
 		})
 	end
+	add("Physicals","ATHLETICS",rules.PhysicalAttrs)
+	for _,col in ipairs(rules.Columns) do add(col.id,col.label,col.attrs) end
 	UI.maximum = assert(rules.MAX_ATTR)
 	UI.categories = categories
 end
