@@ -1,7 +1,7 @@
 -- f17_hub/04_hub_cards_base.luau
--- Non-destructive in-place upgrade of HubView.CardGrid & the 4 Home cards:
--- preserves all installed card imagery (ImageLabel / CardViewport / CardArt) untouched while
--- applying the Gridiron design-system layout, strokes, scrims, hover scale, and typography.
+-- Strictly idempotent, non-destructive in-place upgrade of HubView.CardGrid & the 4 Home cards:
+-- reuses existing UIGridLayout/UIPadding/UICorner/UIGradient by class (never creates duplicates),
+-- preserves all installed CardIllustration artwork, and stays compatible with ResponsiveAndHover.
 
 local hub = game:GetService("StarterGui"):WaitForChild("GridironUI"):WaitForChild("Root"):WaitForChild("Views"):WaitForChild("HubView")
 local C3, U2, UO, V2 = Color3.fromHex, UDim2.new, UDim2.fromOffset, Vector2.new
@@ -17,24 +17,41 @@ local function upsert(cls: string, parent: Instance, name: string, props: { [str
 	for k, v in pairs(props) do (inst :: any)[k] = v end
 	return inst
 end
+local function upsertClass(cls: string, parent: Instance, fallbackName: string, props: { [string]: any }): any
+	local keep: Instance? = nil
+	for _, ch in ipairs(parent:GetChildren()) do
+		if ch:IsA(cls) then
+			if not keep then keep = ch else ch:Destroy() end
+		end
+	end
+	if not keep then
+		keep = Instance.new(cls)
+		keep.Name = fallbackName
+		keep.Parent = parent
+	end
+	for k, v in pairs(props) do (keep :: any)[k] = v end
+	return keep
+end
 local function corner(p: Instance, px: number)
-	upsert("UICorner", p, "UICorner", { CornerRadius = UDim.new(0, px) })
+	upsertClass("UICorner", p, "UICorner", { CornerRadius = UDim.new(0, px) })
 end
 local function stroke(p: Instance, name: string, hex: string, t: number, tr: number?)
-	return upsert("UIStroke", p, name, {
+	local s = upsertClass("UIStroke", p, name, {
 		Color = C3(hex), Thickness = t, Transparency = tr or 0,
 		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 	})
+	s.Name = name
+	return s
 end
 
 local grid = upsert("Frame", hub, "CardGrid", {
 	Size = U2(0.54, 0, 1, 0), BackgroundTransparency = 1, ClipsDescendants = false,
 })
-upsert("UIPadding", grid, "UIPadding", {
+upsertClass("UIPadding", grid, "UIPadding", {
 	PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4),
 	PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4),
 })
-upsert("UIGridLayout", grid, "GridLayout", {
+upsertClass("UIGridLayout", grid, "UIGridLayout", {
 	CellSize = U2(0.5, -9, 0.5, -9), CellPadding = UO(18, 18),
 	SortOrder = Enum.SortOrder.LayoutOrder,
 })
@@ -52,11 +69,9 @@ for idx, c in ipairs(cards) do
 		Text = "", AutoButtonColor = false, ClipsDescendants = true, LayoutOrder = idx,
 	})
 	corner(card, 18)
-	for _, ch in ipairs(card:GetChildren()) do
-		if ch:IsA("UIStroke") and ch.Name ~= "CardStroke" then ch:Destroy() end
-	end
 	stroke(card, "CardStroke", c[9], c[10], c[11])
-	upsert("UIScale", card, "HoverScale", { Scale = 1 })
+	local hs = upsertClass("UIScale", card, "HoverScale", { Scale = 1 })
+	hs.Name = "HoverScale"
 	card:SetAttribute("AccentHex", c[2])
 	card:SetAttribute("IsPrimary", idx == 1)
 
@@ -64,7 +79,7 @@ for idx, c in ipairs(cards) do
 		Size = UDim2.fromScale(1, 1), BackgroundColor3 = C3("#FFFFFF"), BorderSizePixel = 0, ZIndex = 1,
 	})
 	corner(bg, 18)
-	upsert("UIGradient", bg, "UIGradient", {
+	upsertClass("UIGradient", bg, "UIGradient", {
 		Rotation = 132,
 		Color = ColorSequence.new({
 			ColorSequenceKeypoint.new(0, C3(c[6])),
@@ -77,7 +92,7 @@ for idx, c in ipairs(cards) do
 		Size = U2(1, 0, 0.42, 0), BackgroundColor3 = C3("#FFFFFF"), BorderSizePixel = 0, ZIndex = 4,
 	})
 	corner(sheen, 18)
-	upsert("UIGradient", sheen, "UIGradient", {
+	upsertClass("UIGradient", sheen, "UIGradient", {
 		Rotation = 90,
 		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.88), NumberSequenceKeypoint.new(1, 1) }),
 	})
@@ -86,7 +101,7 @@ for idx, c in ipairs(cards) do
 		Size = UDim2.fromScale(1, 1), BackgroundColor3 = C3("#050811"), BorderSizePixel = 0, ZIndex = 5,
 	})
 	corner(scrim, 18)
-	upsert("UIGradient", scrim, "UIGradient", {
+	upsertClass("UIGradient", scrim, "UIGradient", {
 		Rotation = 90,
 		Transparency = NumberSequence.new({
 			NumberSequenceKeypoint.new(0, 0.96),
@@ -100,16 +115,17 @@ for idx, c in ipairs(cards) do
 		Size = UO(116, 22), Position = UO(12, 12), BackgroundColor3 = C3("#090D16"), BackgroundTransparency = 0.16, ZIndex = 7,
 	})
 	corner(pill, 11); stroke(pill, "UIStroke", c[2], 1.15, 0.25)
-	local dot = upsert("Frame", pill, "Dot", {
+	local dot = upsertClass("Frame", pill, "Dot", {
 		Size = UO(6, 6), Position = U2(0, 9, 0.5, 0), AnchorPoint = V2(0, 0.5),
 		BackgroundColor3 = C3(c[2]), BorderSizePixel = 0, ZIndex = 8,
 	})
-	corner(dot, 3)
-	upsert("TextLabel", pill, "Label", {
+	dot.Name = "Dot"; corner(dot, 3)
+	local lbl = upsertClass("TextLabel", pill, "Label", {
 		Size = U2(1, -22, 1, 0), Position = UO(20, 0), BackgroundTransparency = 1,
 		Font = Enum.Font.GothamBlack, TextSize = 9, TextColor3 = C3("#F8FAFC"),
 		Text = c[3], TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 8,
 	})
+	lbl.Name = "Label"
 
 	local hasCta = c[12] ~= nil
 	upsert("TextLabel", card, "Title", {
@@ -132,10 +148,10 @@ for idx, c in ipairs(cards) do
 			TextColor3 = C3("#052E16"), Text = c[12], AutoButtonColor = false, ZIndex = 8,
 		})
 		corner(cta, 16); stroke(cta, "UIStroke", "#BBF7D0", 1.1, 0.35)
-		upsert("UIGradient", cta, "UIGradient", {
+		upsertClass("UIGradient", cta, "UIGradient", {
 			Rotation = 90, Color = ColorSequence.new(C3("#4ADE80"), C3("#16A34A")),
 		})
 	end
 end
 
-print("[f17_hub 04] In-place Home card upgrade OK (installed card artwork preserved).")
+print("[f17_hub 04] Idempotent in-place Home card upgrade OK (reused UIGridLayout & preserved CardIllustration).")
