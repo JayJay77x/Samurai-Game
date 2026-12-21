@@ -13,10 +13,10 @@ function M.normalize(st)
 	local height,weight = data.height,data.weight
 	local h = height[3] or math.round((height[1]+height[2])/2)
 	local w = weight[3] or math.round((weight[1]+weight[2])/2)
-	st.h = math.clamp(st.h or h,height[1],height[2])
-	st.w = math.clamp(st.w or w,weight[1],weight[2])
+	st.h = math.clamp(st.requested.h or h,height[1],height[2])
+	st.w = math.clamp(st.requested.w or w,weight[1],weight[2])
 	local ws = R.wingspanRange(st.pos.id,st.h)
-	st.ws = math.clamp(st.ws or ws.default,ws.min,ws.max)
+	st.ws = math.clamp(st.requested.ws or ws.default,ws.min,ws.max)
 	st.baseline = {
 		pos=st.pos, h=h, w=w,
 		ws=R.wingspanRange(st.pos.id,h).default, bodyType="Athletic",
@@ -39,7 +39,7 @@ function M.renderStep3(host, st, det, emit, render)
 		UI.text(p,hint,U(0,16,1,-20),U(0.35,-20,0,18),12,C.textMuted)
 		local side = st.mobile and 60 or 42
 		local function adjust(step)
-			st[key] = math.clamp(val+step,lo,hi)
+			st.requested[key] = math.clamp(val+step,lo,hi)
 			emit()
 			render()
 		end

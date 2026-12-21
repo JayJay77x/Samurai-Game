@@ -13,7 +13,7 @@ function M.mount(cv, onChange, onDone)
 	local hairs = S4.getHairNames()
 	local st = {
 		step=1, pos=D.POS[1], style=D.STYLES[1],
-		h=nil, w=nil, ws=nil,
+		requested={}, h=nil, w=nil, ws=nil,
 		bodyType="Athletic", hand="RIGHT", lookTab="HAIR", skinIdx=4,
 		hairIdx=table.find(hairs,"DreadsFreeformLocs") or 1,
 		hairColIdx=1, browIdx=1, zoom="FACE", stats={}, saving=false,
@@ -95,9 +95,10 @@ function M.mount(cv, onChange, onDone)
 		if type(b)~="table" then return end
 		for _,p in ipairs(D.POS) do if p.id==(b.Position or b.pos) then st.pos=p end end
 		for _,s in ipairs(D.STYLES) do if s.key==b.Build or s.name==b.style then st.style=s end end
-		st.h = tonumber(b.HeightInches or b.height) or st.h
-		st.ws = tonumber(b.WingspanInches or b.wingspan) or st.ws
-		st.w = tonumber(b.WeightLbs or b.weight) or st.w
+		local requested = st.requested
+		requested.h = tonumber(b.HeightInches or b.height) or requested.h
+		requested.ws = tonumber(b.WingspanInches or b.wingspan) or requested.ws
+		requested.w = tonumber(b.WeightLbs or b.weight) or requested.w
 		st.bodyType = b.BodyType or b.bodyType or st.bodyType
 		local at = b.PotentialAttributes or b.Attributes or b.stats
 		st.hairIdx = table.find(hairs,profile.Hair) or st.hairIdx
